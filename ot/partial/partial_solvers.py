@@ -489,7 +489,7 @@ def entropic_partial_wasserstein(
     reg : float
         Regularization term > 0
     m : float, optional
-        Amount of mass to be transported
+        Amount of mass to be transported. If zero, the plan is all zeros.
     method : str, optional
         Solver used, either ``'sinkhorn'`` (classical multiplicative-domain
         solver, default) or ``'sinkhorn_log'`` (numerically stable log-domain
@@ -593,7 +593,7 @@ def _entropic_partial_wasserstein_sinkhorn(
     if m is None:
         m = nx.min(nx.stack((nx.sum(a), nx.sum(b)))) * 1.0
     if m < 0:
-        raise ValueError("Problem infeasible. Parameter m should be greater than 0.")
+        raise ValueError("Problem infeasible. Parameter m should be nonnegative.")
     if m > nx.min(nx.stack((nx.sum(a), nx.sum(b)))):
         raise ValueError(
             "Problem infeasible. Parameter m should lower or"
@@ -601,6 +601,13 @@ def _entropic_partial_wasserstein_sinkhorn(
         )
 
     log_e = {"err": []}
+
+    if m == 0:
+        plan = nx.zeros(M.shape, type_as=M)
+        if log:
+            log_e["partial_w_dist"] = nx.sum(plan)
+            return plan, log_e
+        return plan
 
     if nx.__name__ == "numpy":
         # Next 3 lines equivalent to K=nx.exp(-M/reg), but faster to compute
@@ -699,7 +706,7 @@ def entropic_partial_wasserstein_logscale(
     reg : float
         Regularization term > 0
     m : float, optional
-        Amount of mass to be transported
+        Amount of mass to be transported. If zero, the plan is all zeros.
     numItermax : int, optional
         Max number of iterations
     stopThr : float, optional
@@ -756,13 +763,10 @@ def entropic_partial_wasserstein_logscale(
     if len(b) == 0:
         b = nx.ones(dim_b, type_as=b) / dim_b
 
-    La = nx.log(a)
-    Lb = nx.log(b)
-
     if m is None:
         m = nx.min(nx.stack((nx.sum(a), nx.sum(b)))) * 1.0
     if m < 0:
-        raise ValueError("Problem infeasible. Parameter m should be greater than 0.")
+        raise ValueError("Problem infeasible. Parameter m should be nonnegative.")
     if m > nx.min(nx.stack((nx.sum(a), nx.sum(b)))):
         raise ValueError(
             "Problem infeasible. Parameter m should lower or"
@@ -771,6 +775,15 @@ def entropic_partial_wasserstein_logscale(
 
     log_e = {"err": []}
 
+    if m == 0:
+        plan = nx.zeros(M.shape, type_as=M)
+        if log:
+            log_e["partial_w_dist"] = nx.sum(plan)
+            return plan, log_e
+        return plan
+
+    La = nx.log(a)
+    Lb = nx.log(b)
     LK = -M / reg
     LK = LK + nx.log(m) - nx.logsumexp(LK)
 
