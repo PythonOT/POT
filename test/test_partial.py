@@ -436,6 +436,31 @@ def test_entropic_partial_wasserstein_logscale_log_dict():
     assert np.isfinite(G).all()
 
 
+@pytest.mark.parametrize(
+    "solve",
+    [
+        ot.partial.entropic_partial_wasserstein,
+        ot.partial.entropic_partial_wasserstein_logscale,
+    ],
+)
+@pytest.mark.parametrize("m", [0.0, None])
+@pytest.mark.filterwarnings("error")
+def test_entropic_partial_wasserstein_zero_mass(solve, m):
+    a = np.array([0.25, 0.75], dtype=np.float32)
+    b = np.array([0.5, 0.25, 0.25], dtype=np.float32)
+    if m is None:
+        b[:] = 0
+    M = np.array([[0, 1, 4], [1, 0, 1]], dtype=np.float32)
+
+    plan, log = solve(a, b, M, reg=1.0, m=m, log=True)
+
+    assert plan.shape == M.shape
+    assert plan.dtype == M.dtype
+    np.testing.assert_array_equal(plan, np.zeros_like(M))
+    np.testing.assert_array_equal(solve(a, b, M, reg=1.0, m=m), plan)
+    assert log == {"err": [], "partial_w_dist": 0}
+
+
 def test_entropic_partial_wasserstein_logscale_input_validation():
     """Out-of-range `m` should raise ValueError, matching the unstable solver."""
     n = 10
