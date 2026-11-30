@@ -562,6 +562,58 @@ def test_not_implemented_method(nx):
             m, C, method=not_implemented, log=False
         )
 
+def test_linear_bures_wasserstein_barycenter(nx):
+    n = 30
+    k = 3
+    X = []
+    y = []
+    m = []
+    C = []
+    for _ in range(k):
+        X_, y_ = make_data_classif("3gauss", n, random_state=42 + k)
+        m_ = np.mean(X_, axis=0)[None, :]
+        C_ = np.cov(X_.T)
+        X.append(X_)
+        y.append(y_)
+        m.append(m_)
+        C.append(C_)
+    m = np.array(m)
+    C = np.array(C)
+    X = nx.from_numpy(*X)
+    m = nx.from_numpy(m)[:, 0]
+    C = nx.from_numpy(C)
+
+    X_,_ = make_data_classif("3gauss", n, random_state=42 + k)
+    Omega = np.cov(X_.T)
+
+    mblog, Cblog, log = ot.gaussian.linear_bures_wasserstein_barycenter(
+        m, C, Omega, log=True)
+
+    mb, Cb = ot.gaussian.linear_bures_wasserstein_barycenter(
+        m, C, Omega, log=False)
+
+    np.testing.assert_allclose(Cb, Cblog, rtol=1e-1, atol=1e-1)
+    np.testing.assert_allclose(mb, mblog, rtol=1e-2, atol=1e-2)
+
+    # Test weights argument
+    weights = nx.ones(k) / k
+    mbw, Cbw = ot.gaussian.linear_bures_wasserstein_barycenter(
+        m, C,Omega, weights=weights, log=False)
+    
+    np.testing.assert_allclose(Cbw, Cb, rtol=1e-1, atol=1e-1)
+
+    # test with closed form for diagonal covariance matrices
+    Cdiag = [nx.diag(nx.diag(C[i])) for i in range(k)]
+    Cdiag = nx.stack(Cdiag, axis=0)
+    mbdiag, Cbdiag = ot.gaussian.linear_bures_wasserstein_barycenter(
+        m, Cdiag, Omega, log=False)
+
+    Cdiag_sqrt = [nx.sqrtm(C) for C in Cdiag]
+    Cdiag_sqrt = nx.stack(Cdiag_sqrt, axis=0)
+    Cdiag_mean = nx.mean(Cdiag_sqrt, axis=0)
+    Cdiag_cf = Cdiag_mean @ Cdiag_mean
+
+    np.testing.assert_allclose(Cbdiag, Cdiag_cf, rtol=1e-2, atol=1e-2)
 
 @pytest.mark.parametrize("bias", [True, False])
 def test_empirical_bures_wasserstein_barycenter(nx, bias):
