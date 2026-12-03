@@ -202,12 +202,13 @@ pl.show()
 # ----------------------------------------------------------------------
 
 
+# Both solvers accept the built-in absolute loss or an equivalent callable.
 def loss(x, y):
     return np.abs(x - y)
 
 
 pgw, plog = ot.gromov.pointwise_gromov_wasserstein(
-    C1, C2, p, q, loss, max_iter=100, log=True
+    C1, C2, p, q, "absolute_loss", max_iter=100, log=True
 )
 
 sgw, slog = ot.gromov.sampled_gromov_wasserstein(
