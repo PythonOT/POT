@@ -196,6 +196,87 @@ def bures_wasserstein_mapping_hd(ms, mt, Us, Ut, ls, lt, sigma2_s, sigma2_t, log
         return A, b
 
 
+def linear_bures_wasserstein_mapping(ms, mt, Cs, Ct, Omega, log=False):
+    r"""Return linear OT linear operator between samples at covariate Omega.
+
+    The function estimates the linear operator that aligns the two
+    empirical distributions in a linear OT fashion. This is equivalent to estimating the closed
+    form mapping of linear OT between two Gaussian distributions :math:`\mathcal{N}(\mu_s,\Sigma_s)`
+    and :math:`\mathcal{N}(\mu_t,\Sigma_t)`.
+
+    The linear operator from source to target :math:`M`
+
+    .. math::
+        M(\mathbf{x})= \mathbf{A} \mathbf{x} + \mathbf{b}
+
+    where :
+
+    .. math::
+        \mathbf{A} &= \Omega^{-1/2}\left(\Omega^{1/2}\Sigma_t \Omega^{1/2} \right)^{1/2}\Omega^{-1/2}\Sigma_s^{-1/2}\left(\Sigma_s^{1/2}\Omega \Sigma_s^{1/2}\right)^{1/2}\Sigma_s^{-1/2}
+
+        \mathbf{b} &= \mu_t - \mathbf{A} \mu_s
+
+    Parameters
+    ----------
+    ms : array-like (d,)
+        mean of the source distribution
+    mt : array-like (d,)
+        mean of the target distribution
+    Cs : array-like (d,d)
+        covariance of the source distribution
+    Ct : array-like (d,d)
+        covariance of the target distribution
+    Omega : array-like (d,d)
+        covariance of origin of the tangent space
+    log : bool, optional
+        record log if True
+
+
+    Returns
+    -------
+    A : (d, d) array-like
+        Linear operator
+    b : (1, d) array-like
+        bias
+    log : dict
+        log dictionary return only if log==True in parameters
+
+    """
+    ms, mt, Cs, Ct = list_to_array(ms, mt, Cs, Ct)
+    nx = get_backend(ms, mt, Cs, Ct)
+
+    if log:
+        A1, _, log = bures_wasserstein_mapping(
+            ms, np.zeros(ms.shape), Cs, Omega, log=True
+        )
+        Cs1Omega = log["Cs12"]
+        Cs1Omegainv = log["Cs12inv"]
+        A2, _, log = bures_wasserstein_mapping(
+            np.zeros(ms.shape), mt, Omega, Ct, log=True
+        )
+        CsOmega2 = log["Cs12"]
+        CsOmega2inv = log["Cs12inv"]
+
+    else:
+        A1, _ = bures_wasserstein_mapping(ms, np.zeros(ms.shape), Cs, Omega)
+        A2, _ = bures_wasserstein_mapping(np.zeros(ms.shape), mt, Omega, Ct)
+
+    A = dots(A1, A2)
+    b = mt - nx.dot(ms, A)
+
+    if log:
+        log = {}
+        log["Cs1Omega"] = Cs1Omega
+        log["Cs1Omegainv"] = Cs1Omegainv
+        log["CsOmega2"] = CsOmega2
+        log["CsOmega2inv"] = CsOmega2inv
+        log["A1"] = A1
+        log["A2"] = A2
+        return A, b, log
+    else:
+        return A, b
+
+
 def empirical_bures_wasserstein_mapping(
     xs, xt, reg=1e-6, ws=None, wt=None, bias=True, log=False
 ):
@@ -520,6 +601,90 @@ def bures_distance(Cs, Ct, paired=False, log=False, nx=None):
         return W
 
 
+def linear_bures_distance(Cs, Ct, Omega, paired=False, log=False, nx=None):
+    r"""Return the linear Bures distance at `\Sigma`.
+
+    The function computes the linear Bures distance between :math:`\mu_s=\mathcal{N}(0,\Sigma_s)` and :math:`\mu_t=\mathcal{N}(0,\Sigma_t)`,
+    at `\Omega` given by :
+
+    .. math::
+        \mathbf{LB}_{\Omega}(\Sigma_s, \Sigma_t)^{2} = \text{Tr}\left(\Sigma_s + \Sigma_t - 2 \Omega^{-1/2}\sqrt{\Omega^{1/2}\Sigma_s\Omega^{1/2}} \sqrt{\Omega^{1/2}\Sigma_t\Omega^{1/2}}\Omega^{-1/2} \right)
+
+    Parameters
+    ----------
+    Cs : array-like (d,d) or (n,d,d)
+        covariance of the source distribution
+    Ct : array-like (d,d) or (m,d,d)
+        covariance of the target distribution
+    Omega : array-like (d,d)
+        covariance of origin of the tangent space
+    paired: bool, optional
+        if True and n==m, return the paired distances and crossed distance otherwise
+    log : bool, optional
+        record log if True
+    nx : module, optional
+        The numerical backend module to use. If not provided, the backend will
+        be fetched from the input matrices `Cs, Ct`.
+
+    Returns
+    -------
+    W : float if Cs and Cd of shape (d,d), array-like (n,m) if Cs of shape (n,d,d) and Ct of shape (m,d,d), array-like (n,) if Cs and Ct of shape (n, d, d) and paired is True
+        linear Bures Wasserstein distance
+    log : dict
+        log dictionary return only if log==True in parameters
+
+    """
+    Cs, Ct = list_to_array(Cs, Ct)
+
+    if nx is None:
+        nx = get_backend(Cs, Ct)
+
+    assert Cs.shape[-1] == Ct.shape[-1], "All Gaussian must have the same dimension"
+
+    Omega12 = nx.sqrtm(Omega)
+    Omega12inv = nx.inv(Omega12)
+
+    if len(Cs.shape) == 2 and len(Ct.shape) == 2:
+        # Return float
+        Cs12_tilde = nx.sqrtm(dots(Omega12, Cs, Omega12))
+        Ct12_tilde = nx.sqrtm(dots(Omega12, Ct, Omega12))
+        lbw2 = nx.trace(
+            Cs + Ct - 2 * dots(Omega12inv, Cs12_tilde, Ct12_tilde, Omega12inv)
+        )
+    else:
+        assert (
+            len(Cs.shape) == 3 and len(Ct.shape) == 3
+        ), "Both Cs and Ct should be batched"
+        if paired and len(Cs) == len(Ct):
+            # Return shape (n,)
+            Cs12_tilde = nx.sqrtm(nx.einsum("ij, njk, kl -> nil", Omega12, Cs, Omega12))
+            Ct12_tilde = nx.sqrtm(nx.einsum("ij, njk, kl -> nil", Omega12, Ct, Omega12))
+
+            A = nx.einsum("nij, njk -> nik", Cs12_tilde, Ct12_tilde)
+            M = nx.einsum("ij, njk,kl -> nil", Omega12inv, A, Omega12inv)
+            lbw2 = nx.trace(Cs + Ct - 2 * M)
+        else:
+            # Return shape (n,m)
+            Cs12_tilde = nx.sqrtm(nx.einsum("ij, njk, kl -> nil", Omega12, Cs, Omega12))
+            Ct12_tilde = nx.sqrtm(nx.einsum("ij, njk, kl -> nil", Omega12, Ct, Omega12))
+
+            A = nx.einsum("nij, mjk -> nmik", Cs12_tilde, Ct12_tilde)
+            M = nx.einsum("ij, nmjk,kl -> nmil", Omega12inv, A, Omega12inv)
+            lbw2 = nx.trace(Cs[:, None] + Ct[None] - 2 * A)
+
+    W = nx.sqrt(nx.maximum(lbw2, 0))
+
+    if log:
+        log = {}
+        log["Omega12"] = Omega12
+        log["Omega12inv"] = Omega12inv
+        log["Cs12_tilde"] = Cs12_tilde
+        log["Ct12_tilde"] = Ct12_tilde
+        return W, log
+    else:
+        return W
+
+
 def bures_wasserstein_distance(ms, mt, Cs, Ct, paired=False, log=False):
     r"""Return Bures Wasserstein distance between samples.
 
@@ -697,6 +862,97 @@ def bures_wasserstein_distance_hd(
 
         return W, log
 
+    else:
+        return W
+
+
+def linear_bures_wasserstein_distance(ms, mt, Cs, Ct, Omega, paired=False, log=False):
+    r"""Return linear Bures Wasserstein distance between samples.
+
+    The function computes the linear Bures-Wasserstein distance between :math:`\mu_s=\mathcal{N}(m_s,\Sigma_s)` and :math:`\mu_t=\mathcal{N}(m_t,\Sigma_t)`.
+
+    .. math::
+        \mathcal{W}(\mu_s, \mu_t)_2^2= \left\lVert \mathbf{m}_s - \mathbf{m}_t \right\rVert^2 + \mathcal{LB}_\Omega(\Sigma_s, \Sigma_t)^{2}
+
+    where :
+
+    .. math::
+        \mathbf{LB}_{\Omega}(\Sigma_s, \Sigma_t)^{2} = \text{Tr}\left(\Sigma_s + \Sigma_t - 2 \Omega^{-1/2}\sqrt{\Omega^{1/2}\Sigma_s\Omega^{1/2}} \sqrt{\Omega^{1/2}\Sigma_t\Omega^{1/2}}\Omega^{-1/2} \right)
+
+    Parameters
+    ----------
+    ms : array-like (d,) or (n,d)
+        mean of the source distribution
+    mt : array-like (d,) or (m,d)
+        mean of the target distribution
+    Cs : array-like (d,d) or (n,d,d)
+        covariance of the source distribution
+    Ct : array-like (d,d) or (m,d,d)
+        covariance of the target distribution
+    Omega : array-like (d,d)
+        covariance of origin of the tangent space
+    paired: bool, optional
+        if True and n==m, return the paired distances and crossed distance otherwise
+    log : bool, optional
+        record log if True
+
+    Returns
+    -------
+    W : float if ms and md of shape (d,), array-like (n,m) if ms of shape (n,d) and mt of shape (m,d), array-like (n,) if ms and mt of shape (n,d) and paired is True
+        linear Bures Wasserstein distance
+    log : dict
+        log dictionary return only if log==True in parameters
+
+    """
+    ms, mt, Cs, Ct = list_to_array(ms, mt, Cs, Ct)
+    nx = get_backend(ms, mt, Cs, Ct)
+
+    assert (
+        ms.shape[0] == Cs.shape[0]
+    ), "Source Gaussians has different amount of components"
+
+    assert (
+        mt.shape[0] == Ct.shape[0]
+    ), "Target Gaussians has different amount of components"
+
+    assert (
+        ms.shape[-1] == mt.shape[-1] == Cs.shape[-1] == Ct.shape[-1]
+    ), "All Gaussian must have the same dimension"
+
+    if log:
+        lbw, log_dict = linear_bures_distance(
+            Cs, Ct, Omega, paired=paired, log=log, nx=nx
+        )
+        Omega12 = log_dict["Omega12"]
+        Omega12inv = log_dict["Omega12inv"]
+        Cs12_tilde = log_dict["Cs12_tilde"]
+        Ct12_tilde = log_dict["Ct12_tilde"]
+    else:
+        lbw = linear_bures_distance(Cs, Ct, Omega, paired=paired, nx=nx)
+
+    if len(ms.shape) == 1 and len(mt.shape) == 1:
+        # Return float
+        squared_dist_m = nx.norm(ms - mt) ** 2
+    else:
+        assert (
+            len(ms.shape) == 2 and len(mt.shape) == 2
+        ), "Both ms and mt should be batched"
+        if paired and len(ms.shape) == len(mt.shape):
+            # Return shape (n,)
+            squared_dist_m = nx.norm(ms - mt, axis=-1) ** 2
+        else:
+            # Return shape (n,m)
+            squared_dist_m = nx.norm(ms[:, None] - mt[None], axis=-1) ** 2
+
+    W = nx.sqrt(nx.maximum(squared_dist_m + lbw**2, 0))
+
+    if log:
+        log = {}
+        log["Omega12"] = Omega12
+        log["Omega12inv"] = Omega12inv
+        log["Cs12_tilde"] = Cs12_tilde
+        log["Ct12_tilde"] = Ct12_tilde
+        return W, log
     else:
         return W
 
@@ -1270,6 +1526,88 @@ def bures_wasserstein_barycenter(
         return mb, Cb, log
     else:
         Cb = out
+        return mb, Cb
+
+
+def linear_bures_wasserstein_barycenter(m, C, Omega, weights=None, log=False):
+    r"""Return the linear (Bures-)Wasserstein barycenter between Gaussian distributions.
+
+    The function computes the linear (Bures)-Wasserstein barycenter between Gaussian distributions :math:`\big(\mathcal{N}(\mu_i,\Sigma_i)\big)_{i=1}^n`
+    by solving:
+
+    .. math::
+        (\mu_b, \Sigma_b) = \mathrm{argmin}_{\mu,\Sigma}\ \sum_{i=1}^n w_i W_2^2\big(\mathcal{N}(\mu,\Sigma), \mathcal{N}(\mu_i, \Sigma_i)\big)
+
+    The barycenter still follows a Gaussian distribution :math:`\mathcal{N}(\mu_b,\Sigma_b)`
+    where:
+
+    .. math::
+        \mu_b = \sum_{i=1}^n w_i \mu_i,
+
+    and the barycentric covariance is given by:
+
+    .. math::
+        \Sigma_b =  \left[\Omega^{-1/2}\left(\Omega^{1/2}(\sum_{i=1}^n w_i\Sigma_i^{1/2})\Omega^{1/2}\right)^{1/2}\Omega{-1/2}\right]\Omega \left[\Omega^{-1/2}\left(\Omega^{1/2}(\sum_{i=1}^n w_i\Sigma_i^{1/2})\Omega^{1/2}\right)^{1/2}\Omega{-1/2}\right]
+
+
+    Parameters
+    ----------
+    m : array-like (k,d)
+        mean of k distributions
+    C : array-like (k,d,d)
+        covariance of k distributions
+    Omega : array-like (d,d)
+        covariance of origin of the tangent space
+    weights : array-like (k), optional
+        weights for each distribution
+    log : bool, optional
+        record log if True
+
+
+    Returns
+    -------
+    mb : (d,) array-like
+        mean of the barycenter
+    Cb : (d, d) array-like
+        covariance of the barycenter
+    log : dict
+        log dictionary return only if log==True in parameters
+
+    """
+    nx = get_backend(
+        *m,
+    )
+
+    if weights is None:
+        weights = nx.ones(C.shape[0], type_as=C[0]) / C.shape[0]
+
+    # Compute the mean barycenter
+    mb = nx.sum(m * weights[:, None], axis=0)
+
+    Omega12 = nx.sqrtm(Omega)
+    Omega12inv = nx.inv(Omega12)
+
+    C_tilde = nx.einsum(
+        "ij,njk,kl->nil",
+        Omega12inv,
+        nx.sqrtm(nx.einsum("ij,njk,kl->nil", Omega12, C, Omega12)),
+        Omega12inv,
+    )
+
+    Cb = (
+        nx.sum(weights[:, None, None] * C_tilde, 0)
+        @ Omega
+        @ nx.sum(weights[:, None, None] * C_tilde, 0)
+    )
+
+    if log:
+        log = {}
+        log["Omega12"] = Omega12
+        log["Omega12inv"] = Omega12inv
+        log["C_tilde"] = C_tilde
+        return mb, Cb, log
+
+    else:
         return mb, Cb
 
 
