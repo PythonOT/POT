@@ -18,7 +18,7 @@
 
 #### Documentation
 
-- Fix the note of `ot.bregman.empirical_sinkhorn_divergence`, which was not rendered, and state how its value differs from the Sinkhorn divergence of the literature; point to `ot.solve_sample(..., debias=True)` for the divergence with entropic terms (Issue #255)
+- Fix the note of `ot.bregman.empirical_sinkhorn_divergence`, which was not rendered, and state how its value differs from the Sinkhorn divergence of the literature; point to `ot.solve_sample(..., debias=True)` for the divergence with entropic terms (PR #946, Issue #255)
 - Clarify how transported mass is interpreted in partial optimal transport and extend the existing 2D example with a deterministic mass sweep and matched-mass summaries (Issue #890).
 
 #### Closed issues
