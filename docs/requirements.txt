@@ -4,7 +4,7 @@ matplotlib
 autograd
 pymanopt
 cvxopt
-scikit-learn
+scikit-learn>=1.8
 torch
 pytest
 torch_geometric

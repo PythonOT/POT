@@ -59,16 +59,14 @@ def smacof_mds(C, dim, max_iter=3000, eps=1e-9):
 
     rng = np.random.RandomState(seed=3)
 
-    mds = manifold.MDS(
-        dim, max_iter=max_iter, eps=1e-9, dissimilarity="precomputed", n_init=1
-    )
+    mds = manifold.MDS(dim, max_iter=max_iter, eps=1e-9, metric="precomputed", n_init=1)
     pos = mds.fit(C).embedding_
 
     nmds = manifold.MDS(
         2,
         max_iter=max_iter,
         eps=1e-9,
-        dissimilarity="precomputed",
+        metric="precomputed",
         random_state=rng,
         n_init=1,
     )

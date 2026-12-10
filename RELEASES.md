@@ -22,6 +22,7 @@
 
 #### Closed issues
 
+- Fix the documentation build with scikit-learn 1.10, which removed `MDS(dissimilarity=...)`: the examples now pass `metric="precomputed"` (scikit-learn >= 1.8) and give MDS dissimilarities with a zero diagonal
 - Fix `ot.gaussian.bures_wasserstein_distance(..., paired=True)` returning incorrectly broadcast distances or raising an error for unequal batch sizes, instead of returning all crossed distances as documented. (PR #909)
 - Fix dead links in the README (three example gallery pages and the reference [39]), the user guide and the contributing guide (PR #928)
 - Fix ordinary JAX gradients for dense `ot.emd2` and preserve the magnitude and higher-order dependence of gradients supplied to `JaxBackend.set_gradients`, including the envelope gradients in `ot.solve` (Issue #625)
