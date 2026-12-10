@@ -113,7 +113,7 @@ pl.clf()
 for idx_c, c in enumerate(clusters):
     C = dataset[(c - 1) * Nc]  # sample with c clusters
     # get 2d position for nodes
-    x = MDS(dissimilarity="precomputed", random_state=0).fit_transform(1 - C)
+    x = MDS(metric="precomputed", random_state=0).fit_transform(1 - C)
     pl.subplot(2, nlabels, c)
     pl.title("(graph) sample from label " + str(c), fontsize=14)
     plot_graph(x, C, binary=True, color="C0", s=50.0)
@@ -181,7 +181,9 @@ pl.figure(3, (12, 8))
 pl.clf()
 for idx_atom, atom in enumerate(Cdict_GW):
     scaled_atom = (atom - atom.min()) / (atom.max() - atom.min())
-    x = MDS(dissimilarity="precomputed", random_state=0).fit_transform(1 - scaled_atom)
+    dissimilarity = 1 - scaled_atom
+    np.fill_diagonal(dissimilarity, 0)
+    x = MDS(metric="precomputed", random_state=0).fit_transform(dissimilarity)
     pl.subplot(2, D, idx_atom + 1)
     pl.title("(graph) atom " + str(idx_atom + 1), fontsize=14)
     plot_graph(x, atom / atom.max(), binary=False, color="C0", s=100.0)
@@ -292,7 +294,7 @@ for idx_c, c in enumerate(clusters):
     F = dataset_features[(c - 1) * Nc]
     colors = ["C" + str(np.argmax(F[i])) for i in range(F.shape[0])]
     # get 2d position for nodes
-    x = MDS(dissimilarity="precomputed", random_state=0).fit_transform(1 - C)
+    x = MDS(metric="precomputed", random_state=0).fit_transform(1 - C)
     pl.subplot(2, nlabels, c)
     pl.title("(graph) sample from label " + str(c), fontsize=14)
     plot_graph(x, C, binary=True, color=colors, s=50)
@@ -363,7 +365,9 @@ for idx_atom, (Catom, Fatom) in enumerate(zip(Cdict_FGW, Ydict_FGW)):
     scaled_atom = (Catom - Catom.min()) / (Catom.max() - Catom.min())
     # scaled_F = 2 * (Fatom - min_features) / (max_features - min_features)
     colors = ["C%s" % np.argmax(Fatom[i]) for i in range(Fatom.shape[0])]
-    x = MDS(dissimilarity="precomputed", random_state=0).fit_transform(1 - scaled_atom)
+    dissimilarity = 1 - scaled_atom
+    np.fill_diagonal(dissimilarity, 0)
+    x = MDS(metric="precomputed", random_state=0).fit_transform(dissimilarity)
     pl.subplot(2, D, idx_atom + 1)
     pl.title("(attributed graph) atom " + str(idx_atom + 1), fontsize=14)
     plot_graph(x, Catom / Catom.max(), binary=False, color=colors, s=100)
