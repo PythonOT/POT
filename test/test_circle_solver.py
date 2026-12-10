@@ -162,6 +162,43 @@ def test_binary_search_circle_log():
     assert optimal_thetas.shape[0] == 1
 
 
+@pytest.mark.filterwarnings("error:.*did not converge")
+@pytest.mark.parametrize(
+    "dtype, seed, eps, atol",
+    [
+        (np.float64, 39, 1e-17, 1e-12),
+        (np.float32, 2, 1e-9, 1e-7),
+        (np.float16, 2, 1e-6, 2e-4),
+    ],
+)
+def test_binary_search_circle_stalled_midpoint(dtype, seed, eps, atol):
+    # With a tolerance below the spacing of the dtype, different batches
+    # can run out of representable midpoints at different iterations (#936).
+    rng = np.random.RandomState(seed)
+    u = rng.rand(2, 20).astype(dtype)
+    v = rng.rand(2, 30).astype(dtype)
+    costs = ot.binary_search_circle(u.T, v.T, p=2, eps=eps, numItermax=80)
+
+    for x, y, cost in zip(u, v, costs):
+        d = np.abs(x.astype(float)[:, None] - y.astype(float)[None, :])
+        expected = ot.emd2([], [], np.minimum(d, 1 - d) ** 2)
+        np.testing.assert_allclose(cost, expected, atol=atol, rtol=0)
+
+
+@pytest.mark.filterwarnings("error:.*did not converge")
+def test_wasserstein_circle_numitermax():
+    rng = np.random.RandomState(0)
+    u, v = rng.rand(20), rng.rand(30)
+    with pytest.warns(UserWarning, match="did not converge"):
+        cost = ot.wasserstein_circle(u, v, p=2, numItermax=1)
+    assert np.isfinite(cost).all()
+    quiet = ot.wasserstein_circle(u, v, p=2, numItermax=1, warn=False)
+    np.testing.assert_array_equal(quiet, cost)
+
+    # Convergence on the last allowed iteration should not trigger a warning.
+    np.testing.assert_allclose(ot.binary_search_circle(u, u, p=2, numItermax=1), 0)
+
+
 def test_wasserstein_circle_bad_shape():
     n = 20
     m = 30

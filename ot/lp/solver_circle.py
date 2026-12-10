@@ -63,7 +63,7 @@ def roll_cols(M, shifts):
 
 
 def derivative_cost_on_circle(theta, u_values, v_values, u_cdf, v_cdf, p=2):
-    r"""Computes the left and right derivative of the cost (Equation (6.3) and (6.4) of [1])
+    r"""Computes the left and right derivatives of the cost (Equations (6.3) and (6.4) of [44])
 
     Parameters
     ----------
@@ -160,7 +160,7 @@ def derivative_cost_on_circle(theta, u_values, v_values, u_cdf, v_cdf, p=2):
 
 
 def ot_cost_on_circle(theta, u_values, v_values, u_cdf, v_cdf, p):
-    r"""Computes the the cost (Equation (6.2) of [1])
+    r"""Computes the cost (Equation (6.2) of [44])
 
     Parameters
     ----------
@@ -259,6 +259,8 @@ def binary_search_circle(
     eps=1e-6,
     require_sort=True,
     log=False,
+    numItermax=1000,
+    warn=True,
 ):
     r"""Computes the Wasserstein distance on the circle using the Binary search algorithm proposed in [44].
     Samples need to be in :math:`S^1\cong [0,1[`. If they are on :math:`\mathbb{R}`,
@@ -303,11 +305,17 @@ def binary_search_circle(
     tp: float, optional
         Upper bound theta
     eps: float, optional
-        Stopping condition
+        Stop refining a batch when its interval is narrower than
+        ``eps / max(Lm, Lp)`` or its midpoint rounds to an endpoint.
     require_sort: bool, optional
         If True, sort the values.
     log: bool, optional
         If True, returns also the optimal theta
+    numItermax : int, optional (default=1000)
+        Maximum number of binary search iterations. If the limit is reached
+        before convergence, return the cost at the current shift.
+    warn : bool, optional (default=True)
+        Warn if any batch has not converged after ``numItermax`` iterations.
 
     Returns
     -------
@@ -383,16 +391,14 @@ def binary_search_circle(
     tp = nx.tile(tp, (1, m))
     tc = (tm + tp) / 2
 
-    done = nx.zeros((u_values.shape[0], m), type_as=u_values)
+    done = nx.zeros(tc.shape, type_as=tc) > 0
 
-    cpt = 0
-    while nx.any(1 - done):
-        cpt += 1
-
+    for _ in range(numItermax):
         dCp, dCm = derivative_cost_on_circle(tc, u_values, v_values, u_cdf, v_cdf, p)
-        done = ((dCp * dCm) <= 0) * 1
+        done |= (dCp * dCm) <= 0
 
-        mask = ((tp - tm) < eps / L) * (1 - done)
+        # The midpoint can round to an endpoint before reaching the tolerance.
+        mask = ~done & (((tp - tm) < eps / L) | (tc == tm) | (tc == tp))
 
         if nx.any(mask):
             # can probably be improved by computing only relevant values
@@ -414,17 +420,24 @@ def binary_search_circle(
             # see Issue #738
             with warnings.catch_warnings():
                 warnings.simplefilter("ignore", category=RuntimeWarning)
-                mask_end = mask * (nx.abs(dCptm - dCmtp) > 0.001)
-                tc[mask_end > 0] = (
+                mask_end = mask & (nx.abs(dCptm - dCmtp) > 0.001)
+                tc[mask_end] = (
                     (Ctp - Ctm + tm * dCptm - tp * dCmtp) / (dCptm - dCmtp)
-                )[mask_end > 0]
-            done[nx.prod(mask, axis=-1) > 0] = 1
-        elif nx.any(1 - done):
-            tm[((1 - mask) * (dCp < 0)) > 0] = tc[((1 - mask) * (dCp < 0)) > 0]
-            tp[((1 - mask) * (dCp >= 0)) > 0] = tc[((1 - mask) * (dCp >= 0)) > 0]
-            tc[((1 - mask) * (1 - done)) > 0] = (
-                tm[((1 - mask) * (1 - done)) > 0] + tp[((1 - mask) * (1 - done)) > 0]
-            ) / 2
+                )[mask_end]
+            done |= mask
+
+        if not nx.any(~done):
+            break
+
+        tm = nx.where(~done & (dCp < 0), tc, tm)
+        tp = nx.where(~done & (dCp >= 0), tc, tp)
+        tc = nx.where(done, tc, (tm + tp) / 2)
+    else:
+        if warn:
+            warnings.warn(
+                "Binary search did not converge. Try increasing numItermax or eps.",
+                stacklevel=2,
+            )
 
     w = ot_cost_on_circle(nx.detach(tc), u_values, v_values, u_cdf, v_cdf, p)
 
@@ -552,9 +565,11 @@ def wasserstein_circle(
     tp=1,
     eps=1e-6,
     require_sort=True,
+    numItermax=1000,
+    warn=True,
 ):
-    r"""Computes the Wasserstein distance on the circle using either :ref:`[45] <references-wasserstein-circle>` for p=1 or
-    the binary search algorithm proposed in :ref:`[44] <references-wasserstein-circle>` otherwise.
+    r"""Computes the Wasserstein distance on the circle using the binary search
+    algorithm proposed in :ref:`[44] <references-wasserstein-circle>`.
     Samples need to be in :math:`S^1\cong [0,1[`. If they are on :math:`\mathbb{R}`,
     takes the value modulo 1.
     If the values are on :math:`S^1\subset\mathbb{R}^2`, it requires to first find the coordinates
@@ -603,6 +618,10 @@ def wasserstein_circle(
         Stopping condition. For p>1.
     require_sort: bool, optional
         If True, sort the values.
+    numItermax : int, optional (default=1000)
+        Maximum number of binary search iterations.
+    warn : bool, optional (default=True)
+        Warn if any batch has not converged after ``numItermax`` iterations.
 
     Returns
     -------
@@ -620,8 +639,8 @@ def wasserstein_circle(
     .. _references-wasserstein-circle:
     References
     ----------
-    .. [44] Hundrieser, Shayan, Marcel Klatt, and Axel Munk. "The statistics of circular optimal transport." Directional Statistics for Innovative Applications: A Bicentennial Tribute to Florence Nightingale. Singapore: Springer Nature Singapore, 2022. 57-82.
-    .. [45] Delon, Julie, Julien Salomon, and Andrei Sobolevski. "Fast transport optimization for Monge costs on the circle." SIAM Journal on Applied Mathematics 70.7 (2010): 2239-2258.
+    .. [44] Delon, Julie, Julien Salomon, and Andrei Sobolevski. "Fast transport optimization for Monge costs on the circle." SIAM Journal on Applied Mathematics 70.7 (2010): 2239-2258.
+    .. [45] Hundrieser, Shayan, Marcel Klatt, and Axel Munk. "The statistics of circular optimal transport." Directional Statistics for Innovative Applications: A Bicentennial Tribute to Florence Nightingale. Singapore: Springer Nature Singapore, 2022. 57-82.
     """
     assert p >= 1, "The OT loss is only valid for p>=1, {p} was given".format(p=p)
 
@@ -637,6 +656,8 @@ def wasserstein_circle(
         tp=tp,
         eps=eps,
         require_sort=require_sort,
+        numItermax=numItermax,
+        warn=warn,
     )
 
 
