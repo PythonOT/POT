@@ -520,7 +520,7 @@ def gmm_barycenter_fixed_point(
     d = means_init.shape[1]
     means_its = [nx.copy(means_init)]
     covs_its = [nx.copy(covs_init)]
-    means, covs = means_init, covs_init
+    means, covs = nx.copy(means_init), nx.copy(covs_init)
 
     if w_bar is None:
         w_bar = nx.ones(n, type_as=means) / n
@@ -542,9 +542,12 @@ def gmm_barycenter_fixed_point(
             means_selection = nx.zeros((n, K, d), type_as=means)
             covs_selection = nx.zeros((n, K, d, d), type_as=means)
             for k in range(K):
-                means_selection[:, k, :] = n * pi_list[k] @ means_list[k]
-                covs_selection[:, k, :, :] = (
-                    nx.einsum("ij,jab->iab", pi_list[k], covs_list[k]) * n
+                # rows of pi_list[k] sum to w_bar, so normalise them to get
+                # the conditional distributions given the barycenter component
+                pi_cond = pi_list[k] / w_bar[:, None]
+                means_selection[:, k, :] = pi_cond @ means_list[k]
+                covs_selection[:, k, :, :] = nx.einsum(
+                    "ij,jab->iab", pi_cond, covs_list[k]
                 )
 
         # each component i of the barycentre will be a Bures barycentre of the
