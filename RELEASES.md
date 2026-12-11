@@ -22,6 +22,7 @@
 
 #### Closed issues
 
+- Fix `ot.gmm.gmm_barycenter_fixed_point` with the default `barycentric_proj_method="euclidean"`, which weighted the selected components by `n * pi` instead of normalizing by `w_bar` and so returned wrong barycenters for non-uniform `w_bar`; the function also no longer modifies `means_init` and `covs_init` in place (PR #950)
 - Fix `ot.gaussian.bures_wasserstein_distance(..., paired=True)` returning incorrectly broadcast distances or raising an error for unequal batch sizes, instead of returning all crossed distances as documented. (PR #909)
 - Fix dead links in the README (three example gallery pages and the reference [39]), the user guide and the contributing guide (PR #928)
 - Fix ordinary JAX gradients for dense `ot.emd2` and preserve the magnitude and higher-order dependence of gradients supplied to `JaxBackend.set_gradients`, including the envelope gradients in `ot.solve` (Issue #625)
