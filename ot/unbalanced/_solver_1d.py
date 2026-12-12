@@ -236,6 +236,9 @@ def uot_1d(
 
         u_weights_sorted = nx.take_along_axis(u_weights, u_sorter, 0)
         v_weights_sorted = nx.take_along_axis(v_weights, v_sorter, 0)
+    else:
+        u_values_sorted, v_values_sorted = u_values, v_values
+        u_weights_sorted, v_weights_sorted = u_weights, v_weights
 
     f = nx.zeros(u_weights.shape, type_as=u_weights)
     fd = nx.zeros(u_weights.shape, type_as=u_weights)
@@ -279,6 +282,9 @@ def uot_1d(
         g = nx.take_along_axis(g, v_rev_sorter, 0)
         u_reweighted = nx.take_along_axis(u_rescaled, u_rev_sorter, 0) * full_mass
         v_reweighted = nx.take_along_axis(v_rescaled, v_rev_sorter, 0) * full_mass
+    else:
+        u_reweighted = u_rescaled * full_mass
+        v_reweighted = v_rescaled * full_mass
 
     # rescale OT loss
     linear_loss = loss * full_mass

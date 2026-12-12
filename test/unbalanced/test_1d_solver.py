@@ -100,6 +100,39 @@ def test_uot_1d_batch(nx):
 @pytest.skip_backend("numpy")
 @pytest.skip_backend("tf")
 @pytest.skip_backend("cupy")
+def test_uot_1d_presorted(nx):
+    n_samples = 20  # nb samples
+    m_samples = 30
+
+    rng = np.random.RandomState(42)
+    xs = np.sort(rng.randn(n_samples, 2), axis=0)
+    xt = np.sort(rng.randn(m_samples, 2), axis=0)
+
+    a_np = rng.uniform(0, 1, n_samples)  # unbalanced
+    b_np = ot.utils.unif(m_samples)
+
+    xs, xt, a, b = nx.from_numpy(xs, xt, a_np, b_np)
+
+    reg_m = 1
+
+    u, v, loss, log = ot.unbalanced.uot_1d(
+        xs, xt, reg_m, a, b, p=2, returnCost="total", log=True
+    )
+    u_s, v_s, loss_s, log_s = ot.unbalanced.uot_1d(
+        xs, xt, reg_m, a, b, p=2, returnCost="total", log=True, require_sort=False
+    )
+
+    # already sorted inputs: require_sort=False must give the same solution
+    np.testing.assert_allclose(loss_s, loss, atol=1e-10)
+    np.testing.assert_allclose(u_s, u, atol=1e-10)
+    np.testing.assert_allclose(v_s, v, atol=1e-10)
+    np.testing.assert_allclose(log_s["f"], log["f"], atol=1e-10)
+    np.testing.assert_allclose(log_s["g"], log["g"], atol=1e-10)
+
+
+@pytest.skip_backend("numpy")
+@pytest.skip_backend("tf")
+@pytest.skip_backend("cupy")
 def test_uot_1d_inf_reg_m_backprop(nx):
     n_samples = 20  # nb samples
 
