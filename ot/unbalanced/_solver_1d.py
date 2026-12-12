@@ -286,9 +286,13 @@ def uot_1d(
     if reg_m1 == float("inf") and reg_m2 == float("inf"):
         uot_loss = linear_loss
     elif reg_m1 == float("inf"):
-        uot_loss = linear_loss + reg_m2 * nx.kl_div(v_reweighted, v_weights, mass=True)
+        uot_loss = linear_loss + reg_m2 * nx.kl_div(
+            v_reweighted, v_weights, mass=True, axis=0
+        )
     elif reg_m2 == float("inf"):
-        uot_loss = linear_loss + reg_m1 * nx.kl_div(u_reweighted, u_weights, mass=True)
+        uot_loss = linear_loss + reg_m1 * nx.kl_div(
+            u_reweighted, u_weights, mass=True, axis=0
+        )
     else:
         uot_loss = (
             linear_loss
