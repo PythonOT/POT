@@ -100,6 +100,42 @@ def test_uot_1d_batch(nx):
 @pytest.skip_backend("numpy")
 @pytest.skip_backend("tf")
 @pytest.skip_backend("cupy")
+@pytest.mark.parametrize("reg_m", [(float("inf"), 1.0), (1.0, float("inf"))])
+def test_semi_uot_1d_batch(nx, reg_m):
+    n_samples = 20  # nb samples
+    m_samples = 30
+    n_batch = 3
+
+    rng = np.random.RandomState(42)
+    xs = rng.randn(n_samples, n_batch)
+    xt = rng.randn(m_samples, n_batch)
+
+    a_np = ot.utils.unif(n_samples)
+    b_np = ot.utils.unif(m_samples)
+
+    xs, xt, a, b = nx.from_numpy(xs, xt, a_np, b_np)
+
+    _, _, loss_batch = ot.unbalanced.uot_1d(
+        xs, xt, reg_m, a, b, p=2, returnCost="total"
+    )
+    loss_slices = nx.stack(
+        [
+            ot.unbalanced.uot_1d(
+                xs[:, k], xt[:, k], reg_m, a, b, p=2, returnCost="total"
+            )[2]
+            for k in range(n_batch)
+        ]
+    )
+
+    # each batch element gets its own KL penalty, not the sum over the batch
+    np.testing.assert_allclose(
+        nx.to_numpy(loss_batch), nx.to_numpy(loss_slices), atol=1e-5
+    )
+
+
+@pytest.skip_backend("numpy")
+@pytest.skip_backend("tf")
+@pytest.skip_backend("cupy")
 def test_uot_1d_inf_reg_m_backprop(nx):
     n_samples = 20  # nb samples
 
