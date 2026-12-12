@@ -22,6 +22,7 @@
 
 #### Closed issues
 
+- Fix `ot.unbalanced.uot_1d` raising `UnboundLocalError` with `require_sort=False`: the pre-sorted values and weights and the returned reweighted marginals were only defined in the sorting branch (PR #954, Issue #953)
 - Fix `ot.gaussian.bures_wasserstein_distance(..., paired=True)` returning incorrectly broadcast distances or raising an error for unequal batch sizes, instead of returning all crossed distances as documented. (PR #909)
 - Fix dead links in the README (three example gallery pages and the reference [39]), the user guide and the contributing guide (PR #928)
 - Fix ordinary JAX gradients for dense `ot.emd2` and preserve the magnitude and higher-order dependence of gradients supplied to `JaxBackend.set_gradients`, including the envelope gradients in `ot.solve` (Issue #625)
