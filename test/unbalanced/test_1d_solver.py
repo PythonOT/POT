@@ -100,7 +100,9 @@ def test_uot_1d_batch(nx):
 @pytest.skip_backend("numpy")
 @pytest.skip_backend("tf")
 @pytest.skip_backend("cupy")
-@pytest.mark.parametrize("reg_m", [(float("inf"), 1.0), (1.0, float("inf"))])
+@pytest.mark.parametrize(
+    "reg_m", [(float("inf"), 1.0), (1.0, float("inf")), 1.0, (1.0, 1.0)]
+)
 def test_semi_uot_1d_batch(nx, reg_m):
     n_samples = 20  # nb samples
     m_samples = 30
