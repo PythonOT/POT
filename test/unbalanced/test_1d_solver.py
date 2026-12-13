@@ -105,29 +105,51 @@ def test_uot_1d_presorted(nx):
     m_samples = 30
 
     rng = np.random.RandomState(42)
-    xs = np.sort(rng.randn(n_samples, 2), axis=0)
-    xt = np.sort(rng.randn(m_samples, 2), axis=0)
+    # second column is a monotone map of the first, so both share one sort order
+    xs_1 = rng.randn(n_samples)
+    xt_1 = rng.randn(m_samples)
+    xs_np = np.stack([xs_1, 2 * xs_1 + 1], axis=1)
+    xt_np = np.stack([xt_1, 2 * xt_1 + 1], axis=1)
 
     a_np = rng.uniform(0, 1, n_samples)  # unbalanced
     b_np = ot.utils.unif(m_samples)
 
-    xs, xt, a, b = nx.from_numpy(xs, xt, a_np, b_np)
+    perm_s = np.argsort(xs_1)
+    perm_t = np.argsort(xt_1)
+
+    xs, xt, a, b = nx.from_numpy(xs_np, xt_np, a_np, b_np)
+    xs_sorted, xt_sorted, a_sorted, b_sorted = nx.from_numpy(
+        xs_np[perm_s], xt_np[perm_t], a_np[perm_s], b_np[perm_t]
+    )
 
     reg_m = 1
 
+    # unsorted samples, sorted internally
     u, v, loss, log = ot.unbalanced.uot_1d(
         xs, xt, reg_m, a, b, p=2, returnCost="total", log=True
     )
+    # the same samples sorted beforehand, with require_sort=False
     u_s, v_s, loss_s, log_s = ot.unbalanced.uot_1d(
-        xs, xt, reg_m, a, b, p=2, returnCost="total", log=True, require_sort=False
+        xs_sorted,
+        xt_sorted,
+        reg_m,
+        a_sorted,
+        b_sorted,
+        p=2,
+        returnCost="total",
+        log=True,
+        require_sort=False,
     )
 
-    # already sorted inputs: require_sort=False must give the same solution
-    np.testing.assert_allclose(loss_s, loss, atol=1e-10)
-    np.testing.assert_allclose(u_s, u, atol=1e-10)
-    np.testing.assert_allclose(v_s, v, atol=1e-10)
-    np.testing.assert_allclose(log_s["f"], log["f"], atol=1e-10)
-    np.testing.assert_allclose(log_s["g"], log["g"], atol=1e-10)
+    np.testing.assert_allclose(nx.to_numpy(loss_s), nx.to_numpy(loss), atol=1e-10)
+    np.testing.assert_allclose(nx.to_numpy(u_s), nx.to_numpy(u)[perm_s], atol=1e-10)
+    np.testing.assert_allclose(nx.to_numpy(v_s), nx.to_numpy(v)[perm_t], atol=1e-10)
+    np.testing.assert_allclose(
+        nx.to_numpy(log_s["f"]), nx.to_numpy(log["f"])[perm_s], atol=1e-10
+    )
+    np.testing.assert_allclose(
+        nx.to_numpy(log_s["g"]), nx.to_numpy(log["g"])[perm_t], atol=1e-10
+    )
 
 
 @pytest.skip_backend("numpy")
