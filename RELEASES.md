@@ -19,6 +19,7 @@
 #### Documentation
 
 - Clarify how transported mass is interpreted in partial optimal transport and extend the existing 2D example with a deterministic mass sweep and matched-mass summaries (Issue #890).
+- Update the examples to the new `sklearn.manifold.MDS` API (`metric="precomputed"` instead of the removed `dissimilarity="precomputed"`) and build the documentation with Python 3.14 (PR #952)
 
 #### Closed issues
 
