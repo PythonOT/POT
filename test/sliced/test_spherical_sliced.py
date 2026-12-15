@@ -89,6 +89,13 @@ def test_sliced_sphere_same_proj():
     assert np.allclose(log1["projections"], log2["projections"])
     assert np.isclose(cost1, cost2)
 
+    # Reuse the logged projections without repeating the non-default count.
+    cost3, log3 = ot.sliced_wasserstein_sphere(
+        x, y, projections=log1["projections"], log=True
+    )
+    np.testing.assert_allclose(log3["projected_emds"], log1["projected_emds"])
+    np.testing.assert_allclose(cost3, cost1)
+
 
 def test_sliced_sphere_bad_shapes():
     n = 100

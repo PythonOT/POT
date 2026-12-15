@@ -210,6 +210,8 @@ def projection_sphere_to_circle(
         projections = get_projections_sphere(
             d, n_projections, seed=seed, backend=nx, type_as=x
         )
+    else:
+        n_projections = len(projections)
 
     # Projection on S^1
     # Projection on plane
