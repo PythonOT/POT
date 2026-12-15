@@ -220,7 +220,7 @@ def projection_sphere_to_circle(
 
     # Get coordinates on [0,1[
     Xp_coords = nx.reshape(
-        get_coordinate_circle(nx.reshape(Xp, (-1, 2))), (n_projections, n)
+        get_coordinate_circle(nx.reshape(Xp, (-1, 2))), (Xp.shape[0], n)
     )
 
     return Xp_coords, projections
