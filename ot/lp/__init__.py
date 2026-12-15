@@ -49,7 +49,6 @@ __all__ = [
     "emd2_1d",
     "wasserstein_1d",
     "free_support_barycenter_1d",
-    "emd_1d_dual",
     "emd_1d_dual_backprop",
     "generalized_free_support_barycenter",
     "binary_search_circle",
