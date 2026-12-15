@@ -402,6 +402,98 @@ def test_solve_not_implemented(nx):
         ot.solve(M, unbalanced=1.0, unbalanced_type="cryptic divergence")
 
 
+@pytest.mark.parametrize(
+    "reg,unbalanced_type,method",
+    [
+        (0.5, "KL", "mm"),
+        (0.5, "L2", "mm"),
+        (0.5, "KL", "lbfgsb"),
+        (0, "KL", "lbfgsb"),
+        (0, "L2", "lbfgsb"),
+    ],
+)
+def test_solve_unbalanced_method(reg, unbalanced_type, method):
+    # the method argument selects the unbalanced solver (Issue #956)
+    n_samples_s = 8
+    n_samples_t = 6
+    rng = np.random.RandomState(0)
+
+    x = rng.randn(n_samples_s, 2)
+    y = rng.randn(n_samples_t, 2)
+    a = ot.utils.unif(n_samples_s)
+    b = ot.utils.unif(n_samples_t) * 1.5
+
+    M = ot.dist(x, y)
+    c = a[:, None] * b[None, :]
+
+    sol = ot.solve(
+        M,
+        a,
+        b,
+        reg=reg,
+        reg_type=unbalanced_type,
+        unbalanced=1.0,
+        unbalanced_type=unbalanced_type,
+        method=method,
+        max_iter=500,
+        tol=1e-12,
+    )
+
+    if method == "mm":
+        plan_ref, log_ref = ot.unbalanced.mm_unbalanced(
+            a,
+            b,
+            M,
+            reg_m=1.0,
+            c=c,
+            reg=reg,
+            div=unbalanced_type,
+            numItermax=500,
+            stopThr=1e-12,
+            log=True,
+        )
+    else:
+        plan_ref, log_ref = ot.unbalanced.lbfgsb_unbalanced(
+            a,
+            b,
+            M,
+            reg=reg,
+            reg_m=1.0,
+            c=c,
+            reg_div=unbalanced_type,
+            regm_div=unbalanced_type,
+            numItermax=500,
+            stopThr=1e-12,
+            log=True,
+        )
+
+    np.testing.assert_allclose(sol.plan, plan_ref)
+    np.testing.assert_allclose(sol.value, log_ref["total_cost"])
+
+
+def test_solve_unbalanced_method_not_supported():
+    n_samples_s = 8
+    n_samples_t = 6
+    rng = np.random.RandomState(0)
+
+    x = rng.randn(n_samples_s, 2)
+    y = rng.randn(n_samples_t, 2)
+
+    M = ot.dist(x, y)
+
+    # Sinkhorn needs entropic regularization
+    with pytest.raises(ValueError):
+        ot.solve(M, unbalanced=1.0, method="sinkhorn")
+    # Sinkhorn needs KL regularization and KL marginal penalization
+    with pytest.raises(ValueError):
+        ot.solve(M, reg=1.0, unbalanced=1.0, unbalanced_type="L2", method="sinkhorn")
+    # MM needs the same divergence for both terms, and does not support TV
+    with pytest.raises(ValueError):
+        ot.solve(M, reg=1.0, reg_type="entropy", unbalanced=1.0, method="mm")
+    with pytest.raises(ValueError):
+        ot.solve(M, unbalanced=1.0, unbalanced_type="TV", method="mm")
+
+
 def test_solve_gromov(nx):
     np.random.seed(0)
 

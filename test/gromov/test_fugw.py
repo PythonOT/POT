@@ -1092,7 +1092,7 @@ def test_fused_unbalanced_across_spaces_divergence_warning(nx, reg_type):
     xs_nx, xt_nx = nx.from_numpy(xs, xt)
     px_s_nx, px_f_nx, py_s_nx, py_f_nx = nx.from_numpy(px_s, px_f, py_s, py_f)
 
-    unbalanced_solver = "mm"
+    unbalanced_solver = "sinkhorn"
     divergence = "kl"
 
     # linear part
@@ -1137,3 +1137,57 @@ def test_fused_unbalanced_across_spaces_divergence_warning(nx, reg_type):
         )
 
     np.testing.assert_raises(ValueError, raise_warning)
+
+
+@pytest.mark.parametrize(
+    "unbalanced_solver,divergence,solver_name",
+    [
+        ("mm", "kl", "mm_unbalanced"),
+        ("lbfgsb", "kl", "lbfgsb_unbalanced"),
+        ("mm", "l2", "mm_unbalanced"),
+        ("lbfgsb", "l2", "lbfgsb_unbalanced"),
+    ],
+)
+def test_fused_unbalanced_across_spaces_divergence_solver(
+    monkeypatch, unbalanced_solver, divergence, solver_name
+):
+    # unbalanced_solver selects the inner solver (Issue #956)
+    n_samples = 5
+
+    mu_s = np.array([0, 0])
+    cov_s = np.array([[1, 0], [0, 1]])
+
+    xs = ot.datasets.make_2D_samples_gauss(n_samples, mu_s, cov_s, random_state=4)
+    xt = xs[::-1].copy()
+
+    px_s, px_f = ot.unif(n_samples), ot.unif(2)
+    py_s, py_f = ot.unif(n_samples), ot.unif(2)
+
+    linear = ot.solvers._linear
+    solver = getattr(linear, solver_name)
+    calls = []
+
+    def counting_solver(*args, **kwargs):
+        calls.append(solver_name)
+        return solver(*args, **kwargs)
+
+    monkeypatch.setattr(linear, solver_name, counting_solver)
+
+    pi_samp, pi_feat = fused_unbalanced_across_spaces_divergence(
+        X=xs,
+        Y=xt,
+        wx_samp=px_s,
+        wx_feat=px_f,
+        wy_samp=py_s,
+        wy_feat=py_f,
+        reg_marginals=1.0,
+        epsilon=0.1,
+        divergence=divergence,
+        unbalanced_solver=unbalanced_solver,
+        max_iter=3,
+        max_iter_ot=10,
+    )
+
+    assert calls, "{} was not called".format(solver_name)
+    assert np.all(np.isfinite(pi_samp))
+    assert np.all(np.isfinite(pi_feat))
