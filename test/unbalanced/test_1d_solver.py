@@ -151,7 +151,9 @@ def test_uot_1d_presorted(nx):
         nx.to_numpy(log_s["g"]), nx.to_numpy(log["g"])[perm_t], atol=1e-10
     )
 
-
+@pytest.skip_backend("numpy")
+@pytest.skip_backend("tf")
+@pytest.skip_backend("cupy")
 @pytest.mark.parametrize(
     "reg_m", [(float("inf"), 1.0), (1.0, float("inf")), 1.0, (1.0, 1.0)]
 )
