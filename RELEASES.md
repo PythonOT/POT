@@ -19,10 +19,12 @@
 #### Documentation
 
 - Clarify how transported mass is interpreted in partial optimal transport and extend the existing 2D example with a deterministic mass sweep and matched-mass summaries (Issue #890).
+- Update the examples to the new `sklearn.manifold.MDS` API (`metric="precomputed"` instead of the removed `dissimilarity="precomputed"`) and build the documentation with Python 3.14 (PR #952)
 
 #### Closed issues
 
 - Fix `ot.unbalanced.uot_1d` raising `UnboundLocalError` with `require_sort=False`: the pre-sorted values and weights and the returned reweighted marginals were only defined in the sorting branch (PR #954, Issue #953)
+- Fix `ot.unbalanced.uot_1d` with a semi-relaxed `reg_m` (one side `float("inf")`) on batched inputs: the KL penalty was summed over the whole batch and added to every batch element, so `ot.sliced_unbalanced_ot` with a semi-relaxed `reg_m` returned a value inflated by about `n_projections` times the mean KL term (PR #952, Issue #951)
 - Fix `ot.gaussian.bures_wasserstein_distance(..., paired=True)` returning incorrectly broadcast distances or raising an error for unequal batch sizes, instead of returning all crossed distances as documented. (PR #909)
 - Fix dead links in the README (three example gallery pages and the reference [39]), the user guide and the contributing guide (PR #928)
 - Fix ordinary JAX gradients for dense `ot.emd2` and preserve the magnitude and higher-order dependence of gradients supplied to `JaxBackend.set_gradients`, including the envelope gradients in `ot.solve` (Issue #625)
@@ -52,6 +54,7 @@
 - Fix `ot.gromov.fused_unbalanced_across_spaces_divergence` crashing with a `TypeError` when only one of the sample or feature dual pairs was passed in `init_duals` (PR #888)
 - Raise errors instead of printing a message and returning `None` or dummy values in `ot.datasets.make_data_classif` (unknown dataset), `ot.stochastic.solve_semi_dual_entropic` (unknown method) and `ot.mapping.nearest_brenier_potential_*` (missing CVXPY), and emit warnings instead of prints in `ot.gaussian.bures_barycenter_fixpoint`, `ot.regpath` and `ot.partial.entropic_partial_wasserstein` (PR #888)
 - Fix docstring errors (wrong or duplicated parameters, typos) and fix the file patterns of the ruff hooks in `.pre-commit-config.yaml` (PR #888)
+- Fix `from ot import *`, `from ot.lp import *` and `from ot.unbalanced import *`, which raised an `AttributeError` because `__all__` listed names that the modules do not have (PR #955)
 - Fix `arange` in all backends silently ignoring the dtype of `type_as` (and the device in the NumPy, JAX, TensorFlow and CuPy backends), unlike `zeros`, `ones` and `full`. `roll_cols` in `ot.lp.solver_circle` no longer passes a plain Python `int` as `type_as` (PR #903, Issue #864)
 
 ## 0.9.7.post1
