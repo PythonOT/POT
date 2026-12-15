@@ -184,6 +184,7 @@ def test_semi_uot_1d_batch(nx, reg_m):
     # each batch element gets its own KL penalty, not the sum over the batch
     np.testing.assert_allclose(
         nx.to_numpy(loss_batch), nx.to_numpy(loss_slices), atol=1e-5
+    )
 
 
 @pytest.skip_backend("numpy")
