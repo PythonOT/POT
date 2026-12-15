@@ -73,7 +73,7 @@ P = np.array(0.6 * np.eye(3) + 0.05 * np.ones((3, 3)))
 C1 = get_sbm(n, nc, ratio, P)
 
 # get 2d position for nodes
-x1 = MDS(dissimilarity="precomputed", random_state=0).fit_transform(1 - C1)
+x1 = MDS(metric="precomputed", random_state=0).fit_transform(1 - C1)
 
 
 def plot_graph(x, C, color="C0", s=None):

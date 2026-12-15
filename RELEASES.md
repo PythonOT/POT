@@ -19,9 +19,11 @@
 #### Documentation
 
 - Clarify how transported mass is interpreted in partial optimal transport and extend the existing 2D example with a deterministic mass sweep and matched-mass summaries (Issue #890).
+- Update the examples to the new `sklearn.manifold.MDS` API (`metric="precomputed"` instead of the removed `dissimilarity="precomputed"`) and build the documentation with Python 3.14 (PR #952)
 
 #### Closed issues
 
+- Fix `ot.unbalanced.uot_1d` with a semi-relaxed `reg_m` (one side `float("inf")`) on batched inputs: the KL penalty was summed over the whole batch and added to every batch element, so `ot.sliced_unbalanced_ot` with a semi-relaxed `reg_m` returned a value inflated by about `n_projections` times the mean KL term (PR #952, Issue #951)
 - Fix `ot.gaussian.bures_wasserstein_distance(..., paired=True)` returning incorrectly broadcast distances or raising an error for unequal batch sizes, instead of returning all crossed distances as documented. (PR #909)
 - Fix dead links in the README (three example gallery pages and the reference [39]), the user guide and the contributing guide (PR #928)
 - Fix ordinary JAX gradients for dense `ot.emd2` and preserve the magnitude and higher-order dependence of gradients supplied to `JaxBackend.set_gradients`, including the envelope gradients in `ot.solve` (Issue #625)
