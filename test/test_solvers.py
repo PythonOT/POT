@@ -978,6 +978,44 @@ def test_solvers_bad_method():
         ot.solve(C, method="invalid_method")
 
 
+def test_solve_unbalanced_regularized_method():
+    rng = np.random.RandomState(0)
+    n_samples_s, n_samples_t = 6, 5
+    x = rng.randn(n_samples_s, 2)
+    y = rng.randn(n_samples_t, 2)
+    a = ot.utils.unif(n_samples_s)
+    b = ot.utils.unif(n_samples_t)
+    M = ot.dist(x, y)
+    reg, reg_m = 1e-1, 5.0
+
+    # method="mm" must use the MM solver
+    sol = ot.solve(M, a, b, reg=reg, reg_type="kl", unbalanced=reg_m, method="mm")
+    G_mm = ot.unbalanced.mm_unbalanced(
+        a, b, M, reg_m=reg_m, reg=reg, div="kl", stopThr=1e-12
+    )
+    np.testing.assert_allclose(sol.plan, G_mm)
+
+    # method="lbfgsb" must use the L-BFGS-B solver
+    sol = ot.solve(M, a, b, reg=reg, reg_type="kl", unbalanced=reg_m, method="lbfgsb")
+    G_lbfgsb = ot.unbalanced.lbfgsb_unbalanced(
+        a, b, M, reg=reg, reg_m=reg_m, reg_div="kl", regm_div="kl", stopThr=1e-12
+    )
+    np.testing.assert_allclose(sol.plan, G_lbfgsb)
+
+    # sinkhorn does not support L2 unbalanced penalization
+    with pytest.raises(NotImplementedError):
+        ot.solve(
+            M,
+            a,
+            b,
+            reg=reg,
+            reg_type="kl",
+            unbalanced=reg_m,
+            unbalanced_type="l2",
+            method="sinkhorn",
+        )
+
+
 @pytest.mark.parametrize("norm", ["standard", "minmax", "l2"])
 def test_solve_sample_scaler(nx, norm):
     n_samples_s = 20
