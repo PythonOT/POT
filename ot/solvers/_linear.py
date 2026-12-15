@@ -540,7 +540,38 @@ def solve(
 
         else:  # unbalanced AND regularized OT
             if (
-                not isinstance(reg_type, tuple)
+                method == "mm"
+                and not isinstance(reg_type, tuple)
+                and reg_type.lower() == unbalanced_type.lower()
+                and unbalanced_type.lower() in ["kl", "l2"]
+            ):
+                # default values for MM unbalanced OT
+                if max_iter is None:
+                    max_iter = 1000
+                if tol is None:
+                    tol = 1e-12
+
+                plan, log = mm_unbalanced(
+                    a,
+                    b,
+                    M,
+                    reg_m=unbalanced,
+                    c=c,
+                    reg=reg,
+                    div=unbalanced_type,
+                    numItermax=max_iter,
+                    stopThr=tol,
+                    log=True,
+                    verbose=verbose,
+                    G0=plan_init,
+                )
+
+                value_linear = log["cost"]
+                value = log["total_cost"]
+
+            elif (
+                method in [None, "sinkhorn", "sinkhorn_log"]
+                and not isinstance(reg_type, tuple)
                 and reg_type.lower() in ["kl"]
                 and unbalanced_type.lower() == "kl"
             ):
@@ -555,7 +586,6 @@ def solve(
                     M,
                     reg=reg,
                     reg_m=unbalanced,
-                    method=method,
                     reg_type=reg_type,
                     c=c,
                     warmstart=potentials_init,
@@ -571,9 +601,13 @@ def solve(
                 potentials = (log["logu"], log["logv"])
 
             elif (
-                isinstance(reg_type, tuple)
-                or reg_type.lower() in ["kl", "l2", "entropy"]
-            ) and unbalanced_type.lower() in ["kl", "l2", "tv"]:
+                method in [None, "lbfgsb"]
+                and (
+                    isinstance(reg_type, tuple)
+                    or reg_type.lower() in ["kl", "l2", "entropy"]
+                )
+                and unbalanced_type.lower() in ["kl", "l2", "tv"]
+            ):
                 if isinstance(reg_type, tuple) and nx.__name__ == "tf":
                     raise NotImplementedError(
                         "Custom regularization is not implemented for TensorFlow backend."
@@ -608,8 +642,8 @@ def solve(
             else:
                 raise (
                     NotImplementedError(
-                        'Not implemented reg_type="{}" and unbalanced_type="{}"'.format(
-                            reg_type, unbalanced_type
+                        'Not implemented reg_type="{}" and unbalanced_type="{}" with method="{}"'.format(
+                            reg_type, unbalanced_type, method
                         )
                     )
                 )
