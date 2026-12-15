@@ -23,7 +23,7 @@
 
 #### Closed issues
 
-- Fix `ot.solve` ignoring `method` for unbalanced OT, so `unbalanced_solver` in `ot.gromov.fused_unbalanced_across_spaces_divergence` (and the UCOOT/FUGW functions built on it) had no effect: `method="mm"` and `method="lbfgsb"` now select those solvers, and a method that cannot solve the requested problem raises a `ValueError` instead of being silently replaced (Issue #956)
+- Fix `ot.solve` ignoring `method` for unbalanced OT, so `unbalanced_solver` in `ot.gromov.fused_unbalanced_across_spaces_divergence` (and the UCOOT/FUGW functions built on it) had no effect: `method="mm"` and `method="lbfgsb"` now select those solvers, and a method that cannot solve the requested problem raises a `ValueError` instead of being silently replaced (PR #957, Issue #956)
 - Fix `ot.unbalanced.uot_1d` with a semi-relaxed `reg_m` (one side `float("inf")`) on batched inputs: the KL penalty was summed over the whole batch and added to every batch element, so `ot.sliced_unbalanced_ot` with a semi-relaxed `reg_m` returned a value inflated by about `n_projections` times the mean KL term (PR #952, Issue #951)
 - Fix `ot.gaussian.bures_wasserstein_distance(..., paired=True)` returning incorrectly broadcast distances or raising an error for unequal batch sizes, instead of returning all crossed distances as documented. (PR #909)
 - Fix dead links in the README (three example gallery pages and the reference [39]), the user guide and the contributing guide (PR #928)
