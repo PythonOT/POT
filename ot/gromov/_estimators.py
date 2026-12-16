@@ -17,6 +17,36 @@ from ..lp import emd_1d, emd
 from ..backend import get_backend
 
 
+def _get_sampled_loss(loss_fun, nx):
+    if callable(loss_fun):
+        return loss_fun, False
+    if loss_fun == "square_loss":
+        return lambda x, y: (x - y) ** 2, True
+    if loss_fun == "absolute_loss":
+        return lambda x, y: nx.abs(x - y), True
+    raise ValueError("loss_fun must be 'square_loss', 'absolute_loss', or a callable")
+
+
+def _promote_floating(C1, C2, nx, type_as=None):
+    c1_float = nx.is_floating_point(C1)
+    c2_float = nx.is_floating_point(C2)
+    if c1_float and c2_float:
+        return C1, C2
+    if c1_float:
+        ref = C1
+    elif c2_float:
+        ref = C2
+    elif type_as is not None and nx.is_floating_point(type_as):
+        ref = type_as
+    else:
+        ref = None
+    if not c1_float:
+        C1 = nx.from_numpy(nx.to_numpy(C1).astype(np.float64), type_as=ref)
+    if not c2_float:
+        C2 = nx.from_numpy(nx.to_numpy(C2).astype(np.float64), type_as=ref)
+    return C1, C2
+
+
 def GW_distance_estimation(
     C1,
     C2,
@@ -56,8 +86,8 @@ def GW_distance_estimation(
         Distribution in the source space
     q :  array-like, shape (nt,)
         Distribution in the target space
-    loss_fun :  function: :math:`\mathbb{R} \times \mathbb{R} \mapsto \mathbb{R}`
-        Loss function used for the distance, the transport plan does not depend on the loss function
+    loss_fun : str or callable
+        Elementwise loss: 'square_loss', 'absolute_loss', or a function of two arrays.
     T : csr or array-like, shape (ns, nt)
         Transport plan matrix, either a sparse csr or a dense matrix
     nb_samples_p : int, optional
@@ -83,6 +113,9 @@ def GW_distance_estimation(
     """
     C1, C2, p, q = list_to_array(C1, C2, p, q)
     nx = get_backend(C1, C2, p, q)
+    loss, is_named_loss = _get_sampled_loss(loss_fun, nx)
+    if is_named_loss:
+        C1, C2 = _promote_floating(C1, C2, nx, type_as=p)
 
     generator = check_random_state(random_state)
 
@@ -141,15 +174,22 @@ def GW_distance_estimation(
             replace=True,
         )
 
-    list_value_sample = nx.stack(
-        [
-            loss_fun(
-                C1[np.ix_(index_i, index_j)], C2[np.ix_(index_k[:, n], index_l[:, n])]
-            )
-            for n in range(nb_samples_q)
-        ],
-        axis=2,
-    )
+    if is_named_loss:
+        source_costs = C1[np.ix_(index_i, index_j)]
+        target_costs = C2[index_k[:, None, :], index_l[None, :, :]]
+        list_value_sample = loss(source_costs[:, :, None], target_costs)
+    else:
+        # Custom losses receive the same two-dimensional arrays for each draw.
+        list_value_sample = nx.stack(
+            [
+                loss(
+                    C1[np.ix_(index_i, index_j)],
+                    C2[np.ix_(index_k[:, n], index_l[:, n])],
+                )
+                for n in range(nb_samples_q)
+            ],
+            axis=2,
+        )
 
     if std:
         std_value = nx.sum(nx.std(list_value_sample, axis=2) ** 2) ** 0.5
@@ -205,8 +245,8 @@ def pointwise_gromov_wasserstein(
         Distribution in the source space
     q :  array-like, shape (nt,)
         Distribution in the target space
-    loss_fun :  function: :math:`\mathbb{R} \times \mathbb{R} \mapsto \mathbb{R}`
-        Loss function used for the distance, the transport plan does not depend on the loss function
+    loss_fun : str or callable
+        Elementwise loss: 'square_loss', 'absolute_loss', or a function of two arrays.
     alpha : float
         Step of the Frank-Wolfe algorithm, should be between 0 and 1
     max_iter : int, optional
@@ -234,6 +274,7 @@ def pointwise_gromov_wasserstein(
     """
     C1, C2, p, q = list_to_array(C1, C2, p, q)
     nx = get_backend(C1, C2, p, q)
+    _get_sampled_loss(loss_fun, nx)
 
     len_p = p.shape[0]
     len_q = q.shape[0]
@@ -346,8 +387,8 @@ def sampled_gromov_wasserstein(
         Distribution in the source space
     q :  array-like, shape (nt,)
         Distribution in the target space
-    loss_fun :  function: :math:`\mathbb{R} \times \mathbb{R} \mapsto \mathbb{R}`
-        Loss function used for the distance, the transport plan does not depend on the loss function
+    loss_fun : str or callable
+        Elementwise loss: 'square_loss', 'absolute_loss', or a function of two arrays.
     nb_samples_grad : int
         Number of samples to approximate the gradient
     epsilon : float
@@ -380,6 +421,10 @@ def sampled_gromov_wasserstein(
     len_q = q.shape[0]
 
     generator = check_random_state(random_state)
+
+    loss, is_named_loss = _get_sampled_loss(loss_fun, nx)
+    if is_named_loss:
+        C1, C2 = _promote_floating(C1, C2, nx, type_as=p)
 
     # The most natural way to define nb_sample is with a simple integer.
     if isinstance(nb_samples_grad, int):
@@ -420,7 +465,7 @@ def sampled_gromov_wasserstein(
             # If the matrices C are not symmetric, the gradient has 2 terms, thus the term is chosen randomly.
             if (not C_are_symmetric) and generator.rand(1) > 0.5:
                 Lik += nx.mean(
-                    loss_fun(
+                    loss(
                         C1[:, [index0[i]] * nb_samples_grad_q][:, None, :],
                         C2[:, index1][None, :, :],
                     ),
@@ -428,7 +473,7 @@ def sampled_gromov_wasserstein(
                 )
             else:
                 Lik += nx.mean(
-                    loss_fun(
+                    loss(
                         C1[[index0[i]] * nb_samples_grad_q, :][:, :, None],
                         C2[index1, :][:, None, :],
                     ),
