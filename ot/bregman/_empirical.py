@@ -581,9 +581,22 @@ def empirical_sinkhorn_divergence(
     and returns :math:`\langle \gamma^*, \mathbf{M} \rangle_F -(\langle \gamma^*_a, \mathbf{M_a} \rangle_F + \langle
     \gamma^*_b , \mathbf{M_b} \rangle_F)/2`.
 
-    .. note: The current implementation does not account for the entropic contributions and thus differs from the
-    Sinkhorn divergence as introduced in the literature. The possibility to account for the entropic contributions
-    will be provided in a future release.
+    .. note::
+        This function returns only the linear terms of the three entropic
+        problems, so it differs from the Sinkhorn divergence of the literature
+        in two ways. First, the entropic terms
+        :math:`\mathrm{reg} \cdot \Omega` are not included. Second, the
+        self-transport terms are weighted by :math:`1/2`, as in [34], while
+        [23] defines the divergence as :math:`2W - W_a - W_b`.
+
+        To compute the Sinkhorn divergence of [34], with the entropic
+        (KL) terms included, use :func:`ot.solve_sample` with ``debias=True``:
+
+        .. code-block:: python
+
+            res = ot.solve_sample(X_s, X_t, a, b, reg=reg, debias=True)
+            res.value         # Sinkhorn divergence of [34]
+            res.value_linear  # same value as this function
 
 
     Parameters
@@ -638,6 +651,11 @@ def empirical_sinkhorn_divergence(
         Models with Sinkhorn Divergences,  Proceedings of the Twenty-First
         International Conference on Artificial Intelligence and Statistics,
         (AISTATS) 21, 2018
+
+    .. [34] Feydy, J., Séjourné, T., Vialard, F. X., Amari, S. I., Trouvé,
+        A., & Peyré, G. (2019, April). Interpolating between optimal transport
+        and MMD using Sinkhorn divergences. In The 22nd International Conference
+        on Artificial Intelligence and Statistics (pp. 2681-2690). PMLR.
     """
     X_s, X_t = list_to_array(X_s, X_t)
 

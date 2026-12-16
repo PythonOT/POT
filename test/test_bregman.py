@@ -1312,6 +1312,36 @@ def test_empirical_sinkhorn_divergence(nx):
     ot.bregman.empirical_sinkhorn_divergence(X_sb, X_tb, 1, a=ab, b=bb, log=True)
 
 
+def test_empirical_sinkhorn_divergence_matches_solve_sample():
+    # empirical_sinkhorn_divergence returns the linear part of the debiased
+    # value of ot.solve_sample, as stated in its docstring (Issue #255)
+    rng = np.random.RandomState(0)
+    n, m = 15, 20
+    X_s = rng.randn(n, 2)
+    X_t = rng.randn(m, 2) + 1
+    a, b = ot.unif(n), ot.unif(m)
+    reg = 0.5
+
+    emp = ot.bregman.empirical_sinkhorn_divergence(
+        X_s, X_t, reg, a=a, b=b, stopThr=1e-12
+    )
+    res = ot.solve_sample(X_s, X_t, a, b, reg=reg, debias=True, tol=1e-12)
+
+    np.testing.assert_allclose(emp, res.value_linear, rtol=1e-7)
+
+    # res.value adds the KL terms reg * KL(T | a x b) of the three problems
+    def entropic_cost(x, y, p, q):
+        T = ot.sinkhorn(p, q, ot.dist(x, y), reg, stopThr=1e-12, numItermax=100000)
+        T_pos = T[T > 0]
+        kl = np.sum(T_pos * np.log(T_pos / np.outer(p, q)[T > 0]))
+        return np.sum(T * ot.dist(x, y)) + reg * kl
+
+    expected = entropic_cost(X_s, X_t, a, b) - 0.5 * (
+        entropic_cost(X_s, X_s, a, a) + entropic_cost(X_t, X_t, b, b)
+    )
+    np.testing.assert_allclose(res.value, expected, rtol=1e-7)
+
+
 @pytest.mark.skipif(not torch, reason="No torch available")
 def test_empirical_sinkhorn_divergence_gradient():
     # Test sinkhorn divergence
