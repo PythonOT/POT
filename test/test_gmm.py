@@ -211,7 +211,13 @@ def test_gmm_barycenter_fixed_point(nx):
 
     # with euclidean barycentric projections
     means, covs = gmm_barycenter_fixed_point(
-        means_list, covs_list, w_list, means_init, covs_init, weights, iterations=n_iter
+        means_list,
+        covs_list,
+        w_list,
+        nx.copy(means_init),
+        nx.copy(covs_init),
+        weights,
+        iterations=n_iter,
     )
 
     # with bures barycentric projections and assigned weights to uniform
@@ -219,8 +225,8 @@ def test_gmm_barycenter_fixed_point(nx):
         means_list,
         covs_list,
         w_list,
-        means_init,
-        covs_init,
+        nx.copy(means_init),
+        nx.copy(covs_init),
         weights,
         iterations=n_iter,
         w_bar=nx.ones(n, type_as=m_s) / n,
@@ -231,8 +237,10 @@ def test_gmm_barycenter_fixed_point(nx):
     assert "means_its" in log
     assert "covs_its" in log
 
+    # both projections select the same means (a Bures barycenter's mean is the
+    # weighted mean); the selected covariances differ in general
     assert np.allclose(means, means_bures_proj, atol=1e-6)
-    assert np.allclose(covs, covs_bures_proj, atol=1e-6)
+    assert covs.shape == covs_bures_proj.shape
 
     with pytest.raises(ValueError):
         gmm_barycenter_fixed_point(
@@ -245,3 +253,88 @@ def test_gmm_barycenter_fixed_point(nx):
             iterations=n_iter,
             barycentric_proj_method="unknown",
         )
+
+
+@pytest.skip_backend("tf")  # skips because of array assignment
+@pytest.skip_backend("jax")
+@pytest.mark.parametrize("barycentric_proj_method", ["euclidean", "bures"])
+def test_gmm_barycenter_fixed_point_non_uniform_w_bar(nx, barycentric_proj_method):
+    # the barycenter of a single GMM, with its own weights as w_bar and
+    # initialized at itself, is that GMM: it must be a fixed point
+    rng = np.random.RandomState(0)
+    m = nx.from_numpy(3 * rng.randn(3, 2))
+    C = nx.from_numpy(np.stack([s * np.eye(2) for s in (0.5, 1.0, 2.0)]))
+    w = nx.from_numpy(np.array([0.6, 0.3, 0.1]))
+    m_init, C_init = nx.copy(m), nx.copy(C)
+
+    means, covs = gmm_barycenter_fixed_point(
+        [m],
+        [C],
+        [w],
+        m_init,
+        C_init,
+        nx.ones(1, type_as=m),
+        w_bar=w,
+        iterations=3,
+        barycentric_proj_method=barycentric_proj_method,
+    )
+
+    np.testing.assert_allclose(nx.to_numpy(means), nx.to_numpy(m), atol=1e-6)
+    np.testing.assert_allclose(nx.to_numpy(covs), nx.to_numpy(C), atol=1e-6)
+
+    # the initial means and covariances are not modified in place
+    m_init, C_init = m + 1, 2 * C
+    m_init_np, C_init_np = nx.to_numpy(m_init).copy(), nx.to_numpy(C_init).copy()
+    gmm_barycenter_fixed_point(
+        [m],
+        [C],
+        [w],
+        m_init,
+        C_init,
+        nx.ones(1, type_as=m),
+        w_bar=w,
+        iterations=1,
+        barycentric_proj_method=barycentric_proj_method,
+    )
+    np.testing.assert_array_equal(nx.to_numpy(m_init), m_init_np)
+    np.testing.assert_array_equal(nx.to_numpy(C_init), C_init_np)
+
+
+@pytest.skip_backend("tf")  # skips because of array assignment
+@pytest.skip_backend("jax")
+@pytest.mark.parametrize("barycentric_proj_method", ["euclidean", "bures"])
+def test_gmm_barycenter_fixed_point_zero_w_bar(nx, barycentric_proj_method):
+    # a barycenter component with zero weight has no conditional distribution:
+    # it keeps its initial mean and covariance, and the others stay finite
+    rng = np.random.RandomState(0)
+    m_list = [nx.from_numpy(rng.randn(3, 2)), nx.from_numpy(rng.randn(4, 2) + 1)]
+    C_list = [
+        nx.from_numpy(np.stack([s * np.eye(2) for s in (0.5, 1.0, 2.0)])),
+        nx.from_numpy(np.stack([s * np.eye(2) for s in (1.0, 0.3, 0.7, 1.5)])),
+    ]
+    w_list = [nx.ones(3, type_as=m_list[0]) / 3, nx.ones(4, type_as=m_list[0]) / 4]
+    m_init = nx.from_numpy(rng.randn(3, 2))
+    C_init = nx.from_numpy(np.stack([s * np.eye(2) for s in (1.0, 2.0, 3.0)]))
+    w_bar = nx.from_numpy(np.array([0.5, 0.0, 0.5]))
+
+    means, covs, log = gmm_barycenter_fixed_point(
+        m_list,
+        C_list,
+        w_list,
+        m_init,
+        C_init,
+        nx.from_numpy(np.array([0.4, 0.6])),
+        w_bar=w_bar,
+        iterations=3,
+        log=True,
+        barycentric_proj_method=barycentric_proj_method,
+    )
+    means, covs = nx.to_numpy(means), nx.to_numpy(covs)
+
+    assert np.all(np.isfinite(means))
+    assert np.all(np.isfinite(covs))
+    np.testing.assert_allclose(means[1], nx.to_numpy(m_init)[1])
+    np.testing.assert_allclose(covs[1], nx.to_numpy(C_init)[1])
+    for m_it, C_it in zip(log["means_its"], log["covs_its"]):
+        assert np.all(np.isfinite(nx.to_numpy(m_it)))
+        assert np.all(np.isfinite(nx.to_numpy(C_it)))

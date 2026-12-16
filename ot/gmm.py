@@ -486,6 +486,7 @@ def gmm_barycenter_fixed_point(
         Array (K,) of the barycentre coefficients.
     w_bar : array-like, optional
         Initial weights (n) of the barycentre GMM. If None, initialized to uniform.
+        Components with zero weight keep their initial mean and covariance.
     iterations : int, optional
         Number of iterations (default is 100).
     log : bool, optional
@@ -520,7 +521,7 @@ def gmm_barycenter_fixed_point(
     d = means_init.shape[1]
     means_its = [nx.copy(means_init)]
     covs_its = [nx.copy(covs_init)]
-    means, covs = means_init, covs_init
+    means, covs = nx.copy(means_init), nx.copy(covs_init)
 
     if w_bar is None:
         w_bar = nx.ones(n, type_as=means) / n
@@ -541,16 +542,26 @@ def gmm_barycenter_fixed_point(
         if barycentric_proj_method == "euclidean":
             means_selection = nx.zeros((n, K, d), type_as=means)
             covs_selection = nx.zeros((n, K, d, d), type_as=means)
+            # rows of pi_list[k] sum to w_bar, so normalize them to get the
+            # conditional distributions given the barycenter component (rows
+            # with zero mass are left at zero and skipped below)
+            w_bar_safe = nx.where(w_bar > 0, w_bar, nx.ones(n, type_as=w_bar))
             for k in range(K):
-                means_selection[:, k, :] = n * pi_list[k] @ means_list[k]
-                covs_selection[:, k, :, :] = (
-                    nx.einsum("ij,jab->iab", pi_list[k], covs_list[k]) * n
+                pi_cond = pi_list[k] / w_bar_safe[:, None]
+                means_selection[:, k, :] = pi_cond @ means_list[k]
+                covs_selection[:, k, :, :] = nx.einsum(
+                    "ij,jab->iab", pi_cond, covs_list[k]
                 )
 
         # each component i of the barycentre will be a Bures barycentre of the
         # selected components of the K GMMs. In the 'bures' barycentric
         # projection option, the selected components are also Bures barycentres.
         for i in range(n):
+            # a component with zero mass has no conditional distribution, so it
+            # keeps its previous mean and covariance
+            if w_bar[i] == 0:
+                continue
+
             # means_selection_i (K, d) is the selected means, each comes from a
             # Gaussian barycentre along the disintegration of pi_k at i
             # covs_selection_i (K, d, d) are the selected covariances
