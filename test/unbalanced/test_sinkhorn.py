@@ -20,6 +20,7 @@ from ot.unbalanced import barycenter_unbalanced
     itertools.product(
         [
             "sinkhorn",
+            "sinkhorn_log",
             "sinkhorn_stabilized",
             "sinkhorn_reg_scaling",
             "sinkhorn_translation_invariant",
@@ -97,6 +98,7 @@ def test_unbalanced_convergence(nx, method, reg_type):
     itertools.product(
         [
             "sinkhorn",
+            "sinkhorn_log",
             "sinkhorn_stabilized",
             "sinkhorn_reg_scaling",
             "sinkhorn_translation_invariant",
@@ -164,6 +166,7 @@ def test_unbalanced_marginals(nx, method, reg_type):
     itertools.product(
         [
             "sinkhorn",
+            "sinkhorn_log",
             "sinkhorn_stabilized",
             "sinkhorn_reg_scaling",
             "sinkhorn_translation_invariant",
@@ -286,6 +289,7 @@ def test_unbalanced_warmstart(nx, method, reg_type):
     itertools.product(
         [
             "sinkhorn",
+            "sinkhorn_log",
             "sinkhorn_stabilized",
             "sinkhorn_reg_scaling",
             "sinkhorn_translation_invariant",
@@ -357,6 +361,7 @@ def test_unbalanced_reference_measure(nx, method, reg_type):
     itertools.product(
         [
             "sinkhorn",
+            "sinkhorn_log",
             "sinkhorn_stabilized",
             "sinkhorn_reg_scaling",
             "sinkhorn_translation_invariant",
@@ -406,6 +411,7 @@ def test_sinkhorn_unbalanced2(nx, method, log):
     itertools.product(
         [
             "sinkhorn",
+            "sinkhorn_log",
             "sinkhorn_stabilized",
             "sinkhorn_reg_scaling",
             "sinkhorn_translation_invariant",
@@ -465,6 +471,7 @@ def test_unbalanced_relaxation_parameters(nx, method, reg_m):
     itertools.product(
         [
             "sinkhorn",
+            "sinkhorn_log",
             "sinkhorn_stabilized",
             "sinkhorn_reg_scaling",
             "sinkhorn_translation_invariant",
@@ -523,6 +530,7 @@ def test_unbalanced_relaxation_parameters_pair(nx, method, reg_m1, reg_m2):
     "method",
     [
         "sinkhorn",
+        "sinkhorn_log",
         "sinkhorn_stabilized",
         "sinkhorn_reg_scaling",
         "sinkhorn_translation_invariant",
@@ -815,6 +823,7 @@ def test_implemented_methods(nx):
 
 METHODS_UNBALANCED = [
     "sinkhorn",
+    "sinkhorn_log",
     "sinkhorn_stabilized",
     "sinkhorn_translation_invariant",
 ]
@@ -1086,3 +1095,174 @@ def test_unbalanced_multiple_inputs_returnCost(nx):
             numItermax=1,
             returnCost="invalid",
         )
+
+
+@pytest.mark.parametrize(
+    "reg_type,reg_m,with_c",
+    [
+        ("kl", 1.0, False),
+        ("kl", 1.0, True),
+        ("kl", (float("inf"), 0.5), False),
+        ("kl", (0.3, 2.0), True),
+        ("entropy", 1.0, False),
+        ("entropy", (0.3, 2.0), False),
+    ],
+)
+def test_sinkhorn_log_unbalanced_same_as_knopp(nx, reg_type, reg_m, with_c):
+    # in the range where sinkhorn_knopp_unbalanced is stable, the log domain
+    # solver must give the same plan, potentials and objective
+    n = 20
+    rng = np.random.RandomState(0)
+    x, y = rng.randn(n, 2), rng.randn(n, 2) + 1
+    a = ot.utils.unif(n)
+    b = ot.utils.unif(n) * 1.5
+    M = ot.dist(x, y)
+    M /= M.max()
+    c = rng.rand(n, n) + 0.1 if with_c else None
+
+    a, b, M = nx.from_numpy(a, b, M)
+    if with_c:
+        c = nx.from_numpy(c)
+
+    kwargs = dict(
+        reg=0.1,
+        reg_m=reg_m,
+        reg_type=reg_type,
+        c=c,
+        numItermax=5000,
+        stopThr=1e-12,
+        log=True,
+    )
+    G0, log0 = ot.unbalanced.sinkhorn_knopp_unbalanced(a, b, M, **kwargs)
+    G1, log1 = ot.unbalanced.sinkhorn_log_unbalanced(a, b, M, **kwargs)
+
+    np.testing.assert_allclose(nx.to_numpy(G0), nx.to_numpy(G1), atol=1e-7)
+    np.testing.assert_allclose(
+        nx.to_numpy(log0["logu"]), nx.to_numpy(log1["logu"]), atol=1e-5
+    )
+    np.testing.assert_allclose(
+        nx.to_numpy(log0["logv"]), nx.to_numpy(log1["logv"]), atol=1e-5
+    )
+    np.testing.assert_allclose(
+        nx.to_numpy(log0["total_cost"]), nx.to_numpy(log1["total_cost"]), atol=1e-7
+    )
+
+
+def test_sinkhorn_log_unbalanced_small_reg():
+    # sinkhorn_knopp_unbalanced breaks down for a small reg, the log domain
+    # solver does not and reaches the stationarity conditions of the problem
+    n = 30
+    rng = np.random.RandomState(0)
+    x, y = rng.randn(n, 2), rng.randn(n, 2) + 1
+    a = ot.utils.unif(n)
+    b = ot.utils.unif(n) * 1.5
+    M = ot.dist(x, y)
+    M /= M.max()
+    reg, reg_m = 1e-4, 1e-2
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        G0, log0 = ot.unbalanced.sinkhorn_knopp_unbalanced(
+            a, b, M, reg, reg_m, numItermax=20000, stopThr=1e-10, log=True
+        )
+    # the plan of the classic solver has lost almost all of its mass
+    assert G0.sum() < 1e-2
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        G, log = ot.unbalanced.sinkhorn_log_unbalanced(
+            a, b, M, reg, reg_m, numItermax=20000, stopThr=1e-12, log=True
+        )
+
+    assert np.all(np.isfinite(G))
+    assert log["niter"] < 20000 - 1
+    assert log["total_cost"] < log0["total_cost"]
+
+    # at a fixed point of the iterations, the log scaling vectors satisfy
+    #   log u = -reg_m / reg * log(G 1 / a),  log v = -reg_m / reg * log(G^T 1 / b)
+    np.testing.assert_allclose(
+        log["logu"], -reg_m / reg * np.log(G.sum(1) / a), atol=1e-6
+    )
+    np.testing.assert_allclose(
+        log["logv"], -reg_m / reg * np.log(G.sum(0) / b), atol=1e-6
+    )
+
+
+def test_sinkhorn_log_unbalanced_zero_mass():
+    # zero entries in a (and b) give zero rows (and columns) in the plan,
+    # and the rest of the problem is solved as if they were removed
+    n = 12
+    rng = np.random.RandomState(0)
+    x, y = rng.randn(n, 2), rng.randn(n, 2)
+    a = ot.utils.unif(n)
+    b = ot.utils.unif(n) * 1.5
+    a[:3] = 0
+    b[-2:] = 0
+    M = ot.dist(x, y)
+
+    G = ot.unbalanced.sinkhorn_log_unbalanced(a, b, M, 0.1, 1.0, stopThr=1e-12)
+    assert np.all(np.isfinite(G))
+    np.testing.assert_array_equal(G[:3], 0)
+    np.testing.assert_array_equal(G[:, -2:], 0)
+
+    G_small = ot.unbalanced.sinkhorn_log_unbalanced(
+        a[3:], b[:-2], M[3:, :-2], 0.1, 1.0, stopThr=1e-12
+    )
+    np.testing.assert_allclose(G[3:, :-2], G_small, atol=1e-10)
+
+
+def test_sinkhorn_log_unbalanced_warmstart():
+    # the potentials of both solvers are interchangeable
+    n = 10
+    rng = np.random.RandomState(0)
+    x, y = rng.randn(n, 2), rng.randn(n, 2)
+    a = ot.utils.unif(n)
+    b = ot.utils.unif(n) * 1.5
+    M = ot.dist(x, y)
+
+    _, log = ot.unbalanced.sinkhorn_knopp_unbalanced(
+        a, b, M, 0.1, 1.0, numItermax=5000, stopThr=1e-12, log=True
+    )
+    _, log1 = ot.unbalanced.sinkhorn_log_unbalanced(
+        a,
+        b,
+        M,
+        0.1,
+        1.0,
+        warmstart=(log["logu"], log["logv"]),
+        stopThr=1e-9,
+        log=True,
+    )
+    assert log1["niter"] == 0
+
+
+def test_solve_unbalanced_sinkhorn_log(nx):
+    # ot.solve(method="sinkhorn_log") uses the log domain solver
+    n = 30
+    rng = np.random.RandomState(0)
+    x, y = rng.randn(n, 2), rng.randn(n, 2) + 1
+    a = ot.utils.unif(n)
+    b = ot.utils.unif(n) * 1.5
+    M = ot.dist(x, y)
+    M /= M.max()
+    a, b, M = nx.from_numpy(a, b, M)
+
+    for reg in [0.1, 1e-4]:
+        res = ot.solve(
+            M,
+            a,
+            b,
+            reg=reg,
+            unbalanced=1.0,
+            method="sinkhorn_log",
+            max_iter=50000,
+            tol=1e-12,
+        )
+        G, log = ot.unbalanced.sinkhorn_log_unbalanced(
+            a, b, M, reg, 1.0, numItermax=50000, stopThr=1e-12, log=True
+        )
+        np.testing.assert_allclose(nx.to_numpy(res.plan), nx.to_numpy(G))
+        np.testing.assert_allclose(
+            nx.to_numpy(res.value), nx.to_numpy(log["total_cost"])
+        )
+        assert np.all(np.isfinite(nx.to_numpy(res.plan)))

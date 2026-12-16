@@ -125,7 +125,8 @@ def sinkhorn_unbalanced(
         If :math:`\mathrm{reg_{m}}` is an array,
         it must have the same backend as input arrays `(a, b, M)`.
     method : str
-        method used for the solver either 'sinkhorn', 'sinkhorn_stabilized', 'sinkhorn_translation_invariant' or
+        method used for the solver either 'sinkhorn', 'sinkhorn_log',
+        'sinkhorn_stabilized', 'sinkhorn_translation_invariant' or
         'sinkhorn_reg_scaling', see those function for specific parameters
     reg_type : string, optional
         Name of the regularizer :math:`\Omega_{\texttt{reg\_type}}(\gamma, \mathbf{c})`,
@@ -223,6 +224,7 @@ def sinkhorn_unbalanced(
     See Also
     --------
     ot.unbalanced.sinkhorn_knopp_unbalanced: Unbalanced Classic Sinkhorn :ref:`[10] <references-sinkhorn-unbalanced>`
+    ot.unbalanced.sinkhorn_log_unbalanced: Unbalanced Sinkhorn in the log domain :ref:`[10] <references-sinkhorn-unbalanced>`
     ot.unbalanced.sinkhorn_stabilized_unbalanced:
         Unbalanced Stabilized sinkhorn :ref:`[9, 10] <references-sinkhorn-unbalanced>`
     ot.unbalanced.sinkhorn_reg_scaling_unbalanced:
@@ -234,6 +236,23 @@ def sinkhorn_unbalanced(
 
     if method.lower() == "sinkhorn":
         return sinkhorn_knopp_unbalanced(
+            a,
+            b,
+            M,
+            reg,
+            reg_m,
+            reg_type,
+            c,
+            warmstart,
+            numItermax=numItermax,
+            stopThr=stopThr,
+            verbose=verbose,
+            log=log,
+            **kwargs,
+        )
+
+    elif method.lower() == "sinkhorn_log":
+        return sinkhorn_log_unbalanced(
             a,
             b,
             M,
@@ -386,7 +405,8 @@ def sinkhorn_unbalanced2(
         If :math:`\mathrm{reg_{m}}` is an array,
         it must have the same backend as input arrays `(a, b, M)`.
     method : str
-        method used for the solver either 'sinkhorn', 'sinkhorn_stabilized', 'sinkhorn_translation_invariant' or
+        method used for the solver either 'sinkhorn', 'sinkhorn_log',
+        'sinkhorn_stabilized', 'sinkhorn_translation_invariant' or
         'sinkhorn_reg_scaling', see those function for specific parameters
     reg_type : string, optional
         Name of the regularizer :math:`\Omega_{\texttt{reg\_type}}(\gamma, \mathbf{c})`,
@@ -479,6 +499,7 @@ def sinkhorn_unbalanced2(
     See Also
     --------
     ot.unbalanced.sinkhorn_knopp: Unbalanced Classic Sinkhorn :ref:`[10] <references-sinkhorn-unbalanced2>`
+    ot.unbalanced.sinkhorn_log_unbalanced: Unbalanced Sinkhorn in the log domain :ref:`[10] <references-sinkhorn-unbalanced2>`
     ot.unbalanced.sinkhorn_stabilized: Unbalanced Stabilized sinkhorn :ref:`[9, 10] <references-sinkhorn-unbalanced2>`
     ot.unbalanced.sinkhorn_reg_scaling: Unbalanced Sinkhorn with epsilon scaling :ref:`[9, 10] <references-sinkhorn-unbalanced2>`
     ot.unbalanced.sinkhorn_unbalanced_translation_invariant: Translation Invariant Unbalanced Sinkhorn :ref:`[73] <references-sinkhorn-unbalanced2>`
@@ -489,6 +510,23 @@ def sinkhorn_unbalanced2(
     if len(b.shape) < 2:
         if method.lower() == "sinkhorn":
             res = sinkhorn_knopp_unbalanced(
+                a,
+                b,
+                M,
+                reg,
+                reg_m,
+                reg_type,
+                c,
+                warmstart,
+                numItermax=numItermax,
+                stopThr=stopThr,
+                verbose=verbose,
+                log=True,
+                **kwargs,
+            )
+
+        elif method.lower() == "sinkhorn_log":
+            res = sinkhorn_log_unbalanced(
                 a,
                 b,
                 M,
@@ -581,6 +619,23 @@ def sinkhorn_unbalanced2(
 
         if method.lower() == "sinkhorn":
             return sinkhorn_knopp_unbalanced(
+                a,
+                b,
+                M,
+                reg,
+                reg_m,
+                reg_type,
+                c,
+                warmstart,
+                numItermax=numItermax,
+                stopThr=stopThr,
+                verbose=verbose,
+                log=log,
+                **kwargs,
+            )
+
+        elif method.lower() == "sinkhorn_log":
+            return sinkhorn_log_unbalanced(
                 a,
                 b,
                 M,
@@ -966,6 +1021,337 @@ def sinkhorn_knopp_unbalanced(
             return plan, dict_log
         else:
             return plan
+
+
+def sinkhorn_log_unbalanced(
+    a,
+    b,
+    M,
+    reg,
+    reg_m,
+    reg_type="kl",
+    c=None,
+    warmstart=None,
+    numItermax=1000,
+    stopThr=1e-6,
+    verbose=False,
+    log=False,
+    **kwargs,
+):
+    r"""
+    Solve the entropic regularization unbalanced optimal transport problem
+    with the generalized Sinkhorn algorithm in the log domain and return the
+    OT plan
+
+    The function solves the following optimization problem:
+
+    .. math::
+        W = \arg \min_\gamma \quad \langle \gamma, \mathbf{M} \rangle_F +
+        \mathrm{reg} \cdot \Omega_{\texttt{reg\_type}}(\gamma, \mathbf{c}) +
+        \mathrm{reg_{m1}} \cdot \mathrm{KL}(\gamma \mathbf{1}, \mathbf{a}) +
+        \mathrm{reg_{m2}} \cdot \mathrm{KL}(\gamma^T \mathbf{1}, \mathbf{b})
+
+        s.t.
+             \gamma \geq 0
+
+    where :
+
+    - :math:`\mathbf{M}` is the (`dim_a`, `dim_b`) metric cost matrix
+    - :math:`\mathbf{a}` and :math:`\mathbf{b}` are source and target unbalanced distributions
+    - :math:`\mathbf{c}` is a reference distribution for the regularization
+    - :math:`\mathrm{KL}` is the generalized Kullback-Leibler divergence
+      :math:`\mathrm{KL}(\mathbf{P}, \mathbf{Q}) = \sum_{i,j} \mathbf{P}_{i,j} \log(\mathbf{P}_{i,j} / \mathbf{Q}_{i,j}) - \mathbf{P}_{i,j} + \mathbf{Q}_{i,j}`
+
+    and :math:`\Omega_{\texttt{reg\_type}}(\gamma, \mathbf{c})` is the
+    regularizer described in :any:`ot.unbalanced.sinkhorn_knopp_unbalanced`.
+
+    The iterations are the same as in
+    :any:`ot.unbalanced.sinkhorn_knopp_unbalanced` :ref:`[10, 25]
+    <references-sinkhorn-log-unbalanced>`, but they are carried out on the log
+    of the scaling vectors with log-sum-exp reductions, as in
+    :any:`ot.bregman.sinkhorn_log`. The kernel :math:`\exp(-\mathbf{M}/\mathrm{reg})`
+    is never formed, so the solver does not underflow or overflow for small
+    values of `reg`, where :any:`ot.unbalanced.sinkhorn_knopp_unbalanced`
+    stops with numerical errors. It also handles zero entries in
+    :math:`\mathbf{a}` and :math:`\mathbf{b}`. Each iteration is slower than
+    in the non-log version.
+
+    Parameters
+    ----------
+    a : array-like, shape (dim_a,)
+        Unnormalized histogram of dimension `dim_a`
+        If `a` is an empty list or array ([]),
+        then `a` is set to uniform distribution.
+    b : array-like, shape (dim_b,) or (dim_b, n_hists)
+        One or multiple unnormalized histograms of dimension `dim_b`.
+        If `b` is an empty list or array ([]),
+        then `b` is set to uniform distribution.
+        If many, compute all the OT costs :math:`(\mathbf{a}, \mathbf{b}_i)_i`
+    M : array-like, shape (dim_a, dim_b)
+        loss matrix
+    reg : float
+        Entropy regularization term > 0
+    reg_m: float or indexable object of length 1 or 2
+        Marginal relaxation term.
+        If :math:`\mathrm{reg_{m}}` is a scalar or an indexable object of length 1,
+        then the same :math:`\mathrm{reg_{m}}` is applied to both marginal relaxations.
+        The entropic balanced OT can be recovered using :math:`\mathrm{reg_{m}}=float("inf")`.
+        For semi-relaxed case, use either
+        :math:`\mathrm{reg_{m}}=(float("inf"), scalar)` or
+        :math:`\mathrm{reg_{m}}=(scalar, float("inf"))`.
+        If :math:`\mathrm{reg_{m}}` is an array,
+        it must have the same backend as input arrays `(a, b, M)`.
+    reg_type : string, optional
+        Name of the regularizer, 'kl' (default) or 'entropy'. See
+        :any:`ot.unbalanced.sinkhorn_knopp_unbalanced` for details.
+    c : array-like, shape (dim_a, dim_b), optional (default=None)
+        Reference measure for the regularization.
+        If None, then use :math:`\mathbf{c} = \mathbf{a} \mathbf{b}^T`.
+        If ``reg_type="entropy"``, then :math:`\mathbf{c} = 1_{dim_a} 1_{dim_b}^T`.
+    warmstart: tuple of arrays, shape (dim_a, dim_b), optional
+        Initialization of dual potentials, given as the logarithm of the `u`,
+        `v` sinkhorn scaling vectors. They are the same as the 'logu' and
+        'logv' entries of the log of
+        :any:`ot.unbalanced.sinkhorn_knopp_unbalanced`, so the two solvers can
+        warm start each other.
+    numItermax : int, optional
+        Max number of iterations
+    stopThr : float, optional
+        Stop threshold on error (> 0). The error is the largest change of the
+        log scaling vectors between two iterations, which is the relative
+        change of the scaling vectors to first order.
+    verbose : bool, optional
+        Print information along iterations
+    log : bool, optional
+        record `log` if `True`
+
+
+    Returns
+    -------
+    if n_hists == 0:
+        - gamma : array-like, shape (dim_a, dim_b)
+            Optimal transportation matrix for the given parameters
+        - log : dict
+            log dictionary returned only if `log` is `True`
+    else:
+        - ot_cost : array-like, shape (n_hists,)
+            the OT cost between :math:`\mathbf{a}` and each of the histograms :math:`\mathbf{b}_i`
+        - log : dict
+            log dictionary returned only if `log` is `True`
+
+    Notes
+    -----
+    The `log` dictionary returned when `log=True` contains:
+
+    - 'err' : list of float, the error at each iteration;
+    - 'niter' : int, the number of iterations;
+    - 'logu', 'logv' : array-like, the log of the scaling vectors;
+    - 'cost' : float, the linear cost :math:`\langle \gamma, \mathbf{M} \rangle_F`;
+    - 'total_cost' : float, the value of the optimization problem above.
+
+    'cost' and 'total_cost' are only computed when `b` is a single histogram.
+
+    .. note::
+        As in :any:`ot.unbalanced.sinkhorn_knopp_unbalanced`, when `b` is a
+        2d array the function returns the linear cost of each column, and only
+        the negative entropy regularization is implemented: `reg_type` and `c`
+        are ignored and the reference measure is the all-ones matrix.
+
+    Examples
+    --------
+
+    >>> import ot
+    >>> import numpy as np
+    >>> a=[.5, .5]
+    >>> b=[.5, .5]
+    >>> M=[[0., 1.],[1., 0.]]
+    >>> np.round(ot.unbalanced.sinkhorn_log_unbalanced(a, b, M, 1., 1.), 7)
+    array([[0.3220536, 0.1184769],
+           [0.1184769, 0.3220536]])
+
+
+    .. _references-sinkhorn-log-unbalanced:
+    References
+    ----------
+    .. [10] Chizat, L., Peyré, G., Schmitzer, B., & Vialard, F. X. (2016).
+        Scaling algorithms for unbalanced transport problems. arXiv preprint
+        arXiv:1607.05816.
+
+    .. [25] Frogner C., Zhang C., Mobahi H., Araya-Polo M., Poggio T. :
+        Learning with a Wasserstein Loss,  Advances in Neural Information
+        Processing Systems (NIPS) 2015
+
+    See Also
+    --------
+    ot.unbalanced.sinkhorn_knopp_unbalanced : Unbalanced Sinkhorn
+    ot.unbalanced.sinkhorn_stabilized_unbalanced : Unbalanced stabilized Sinkhorn
+    ot.bregman.sinkhorn_log : Balanced Sinkhorn in the log domain
+
+    """
+    M, a, b = list_to_array(M, a, b)
+    nx = get_backend(M, a, b)
+
+    reg_type = _check_reg_type(reg_type)
+
+    dim_a, dim_b = M.shape
+
+    if len(a) == 0:
+        a = nx.ones(dim_a, type_as=M) / dim_a
+    if len(b) == 0:
+        b = nx.ones(dim_b, type_as=M) / dim_b
+
+    if len(b.shape) > 1:
+        n_hists = b.shape[1]
+
+        if reg_type != "entropy" or c is not None:
+            warnings.warn(
+                "With a 2d b (n_hists={}) only the negative entropy regularization "
+                "is implemented: reg_type and c are ignored and the reference "
+                "measure is the all-ones matrix.".format(n_hists)
+            )
+
+        if warmstart is None:
+            lst_warmstart = [None] * n_hists
+        else:
+            lst_warmstart = [
+                (warmstart[0][:, k], warmstart[1][:, k]) for k in range(n_hists)
+            ]
+
+        lst_cost, lst_logu, lst_logv, lst_err = [], [], [], []
+        for k in range(n_hists):
+            plan, log_k = sinkhorn_log_unbalanced(
+                a,
+                b[:, k],
+                M,
+                reg,
+                reg_m,
+                reg_type="entropy",
+                warmstart=lst_warmstart[k],
+                numItermax=numItermax,
+                stopThr=stopThr,
+                verbose=verbose,
+                log=True,
+            )
+            lst_cost.append(log_k["cost"])
+            lst_logu.append(log_k["logu"])
+            lst_logv.append(log_k["logv"])
+            lst_err.append(log_k["err"])
+
+        res = nx.stack(lst_cost)
+        if log:
+            dict_log = {
+                "err": lst_err,
+                "logu": nx.stack(lst_logu, 1),
+                "logv": nx.stack(lst_logv, 1),
+            }
+            return res, dict_log
+        return res
+
+    reg_m1, reg_m2 = get_parameter_pair(reg_m)
+    fi_1 = reg_m1 / (reg_m1 + reg) if reg_m1 != float("inf") else 1
+    fi_2 = reg_m2 / (reg_m2 + reg) if reg_m2 != float("inf") else 1
+
+    loga = nx.log(a)
+    logb = nx.log(b)
+
+    Mr = -M / reg
+
+    if reg_type == "entropy":
+        if c is not None:
+            warnings.warn(
+                "reg_type='entropy' ignores the provided c: the reference measure "
+                "of the regularization is the all-ones matrix."
+            )
+        c = nx.ones((dim_a, dim_b), type_as=M)
+
+    # With the default reference measure c = a b^T, log(a) and log(b) are kept
+    # out of the kernel and cancel in the updates. This avoids computing
+    # -inf - (-inf) when a or b has zero entries.
+    default_c = c is None
+    if default_c:
+        logK = Mr
+    else:
+        logK = Mr + nx.log(c)
+
+    if warmstart is None:
+        logu = nx.zeros(dim_a, type_as=M)
+        logv = nx.zeros(dim_b, type_as=M)
+    else:
+        logu, logv = warmstart[0], warmstart[1]
+
+    def _max_change(x, xprev):
+        # entries at -inf on both iterations give nan and did not change
+        diff = nx.abs(x - xprev)
+        diff = nx.where(nx.isnan(diff), nx.zeros(diff.shape, type_as=diff), diff)
+        return nx.max(diff)
+
+    if log:
+        dict_log = {"err": []}
+
+    err = 1.0
+    for i in range(numItermax):
+        logu_prev = logu
+        logv_prev = logv
+
+        if default_c:
+            logu = -fi_1 * nx.logsumexp(logK + (logb + logv)[None, :], 1)
+            logv = -fi_2 * nx.logsumexp(logK + (loga + logu)[:, None], 0)
+        else:
+            logu = fi_1 * (loga - nx.logsumexp(logK + logv[None, :], 1))
+            logv = fi_2 * (logb - nx.logsumexp(logK + logu[:, None], 0))
+
+        if (
+            nx.any(nx.isnan(logu))
+            or nx.any(nx.isnan(logv))
+            or nx.any(logu == float("inf"))
+            or nx.any(logv == float("inf"))
+        ):
+            # can only happen with a reference measure c that puts no mass on
+            # a row or a column where a or b has mass
+            warnings.warn("Numerical errors at iteration %s" % i)
+            logu = logu_prev
+            logv = logv_prev
+            break
+
+        err = 0.5 * (_max_change(logu, logu_prev) + _max_change(logv, logv_prev))
+        if log:
+            dict_log["err"].append(err)
+        if verbose:
+            if i % 50 == 0:
+                print("{:5s}|{:12s}".format("It.", "Err") + "\n" + "-" * 19)
+            print("{:5d}|{:8e}|".format(i, err))
+        if err < stopThr:
+            break
+
+    if default_c:
+        logP = logu[:, None] + loga[:, None] + logK + logb[None, :] + logv[None, :]
+        c = a[:, None] * b[None, :]
+    else:
+        logP = logu[:, None] + logK + logv[None, :]
+    plan = nx.exp(logP)
+
+    if log:
+        dict_log["niter"] = i
+        dict_log["logu"] = logu
+        dict_log["logv"] = logv
+
+        linear_cost = nx.sum(plan * M)
+        dict_log["cost"] = linear_cost
+
+        # same objective as in sinkhorn_knopp_unbalanced
+        reg_cost = nx.kl_div(plan, c, mass=True)
+        if reg_type == "entropy":
+            reg_cost = reg_cost - dim_a * dim_b
+        total_cost = linear_cost + reg * reg_cost
+        if reg_m1 != float("inf"):
+            total_cost = total_cost + reg_m1 * nx.kl_div(nx.sum(plan, 1), a, mass=True)
+        if reg_m2 != float("inf"):
+            total_cost = total_cost + reg_m2 * nx.kl_div(nx.sum(plan, 0), b, mass=True)
+        dict_log["total_cost"] = total_cost
+
+        return plan, dict_log
+
+    return plan
 
 
 def sinkhorn_stabilized_unbalanced(

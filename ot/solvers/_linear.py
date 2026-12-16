@@ -11,7 +11,12 @@ General OT solvers with unified API
 from ..utils import OTResult, dist, split_sample_ratio, apply_scaler
 from ..lp import emd2, emd2_lazy, wasserstein_1d
 from ..backend import get_backend
-from ..unbalanced import mm_unbalanced, sinkhorn_knopp_unbalanced, lbfgsb_unbalanced
+from ..unbalanced import (
+    mm_unbalanced,
+    sinkhorn_knopp_unbalanced,
+    sinkhorn_log_unbalanced,
+    lbfgsb_unbalanced,
+)
 from ..bregman import (
     sinkhorn_log,
     empirical_sinkhorn2,
@@ -124,9 +129,10 @@ def solve(
         "TV", by default "KL".
     method : str, optional
         Method for solving the problem when multiple algorithms are available,
-        default None for automatic selection. For unbalanced OT, "sinkhorn" and
-        "sinkhorn_log" use the Sinkhorn solver (requires ``reg > 0``,
-        ``reg_type="KL"`` and ``unbalanced_type="KL"``), "mm" uses the
+        default None for automatic selection. For unbalanced OT, "sinkhorn"
+        uses the Sinkhorn solver and "sinkhorn_log" the Sinkhorn solver in the
+        log domain, which is more stable for small ``reg`` (both require
+        ``reg > 0``, ``reg_type="KL"`` and ``unbalanced_type="KL"``), "mm" uses the
         majorization-minimization solver (requires ``reg_type`` equal to
         ``unbalanced_type``, "KL" or "L2") and "lbfgsb" uses the L-BFGS-B solver.
     n_threads : int, optional
@@ -638,7 +644,12 @@ def solve(
                 if tol is None:
                     tol = 1e-9
 
-                plan, log = sinkhorn_knopp_unbalanced(
+                if method == "sinkhorn_log":
+                    solver = sinkhorn_log_unbalanced
+                else:
+                    solver = sinkhorn_knopp_unbalanced
+
+                plan, log = solver(
                     a,
                     b,
                     M,
