@@ -114,7 +114,6 @@ __all__ = [
     "toq",
     "gromov",
     "emd2_1d",
-    "emd_1d_dual",
     "emd_1d_dual_backprop",
     "wasserstein_1d",
     "backend",
