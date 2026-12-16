@@ -642,6 +642,45 @@ def test_stabilized_vs_sinkhorn(nx):
     np.testing.assert_allclose(G3, G, atol=1e-5)
 
 
+@pytest.mark.parametrize("tau", [1e5, 10.0, 2.0])
+def test_stabilized_absorption_vs_sinkhorn(nx, tau):
+    # the stabilized plan must not depend on whether absorption runs (Issue #945)
+    rng = np.random.RandomState(3)
+    x, y = rng.randn(30, 2), rng.randn(40, 2) + 0.3
+    M = ot.dist(x, y)
+    M /= np.median(M)
+    a, b = ot.utils.unif(30), ot.utils.unif(40)
+    reg, reg_m = 0.05, (1.0, 50.0)
+
+    ab, bb, Mb = nx.from_numpy(a, b, M)
+
+    G_ref = ot.unbalanced.sinkhorn_unbalanced(
+        a,
+        b,
+        M,
+        reg,
+        reg_m,
+        method="sinkhorn",
+        reg_type="entropy",
+        numItermax=100000,
+        stopThr=1e-13,
+    )
+    G = ot.unbalanced.sinkhorn_unbalanced(
+        ab,
+        bb,
+        Mb,
+        reg,
+        reg_m,
+        method="sinkhorn_stabilized",
+        reg_type="entropy",
+        tau=tau,
+        numItermax=100000,
+        stopThr=1e-13,
+    )
+
+    np.testing.assert_allclose(nx.to_numpy(G), G_ref, atol=1e-8)
+
+
 def test_sinkhorn_wrong_returnCost(nx):
     n = 100
     rng = np.random.RandomState(42)

@@ -1232,8 +1232,9 @@ def sinkhorn_stabilized_unbalanced(
                 alpha = alpha + reg * nx.log(nx.max(u, 1))
                 beta = beta + reg * nx.log(nx.max(v, 1))
             else:
-                alpha = alpha + reg * nx.log(nx.max(u))
-                beta = beta + reg * nx.log(nx.max(v))
+                alpha = alpha + reg * nx.log(u)
+                beta = beta + reg * nx.log(v)
+                u = nx.ones(u.shape, type_as=u)
             K = nx.exp((alpha[:, None] + beta[None, :] - M0) / reg)
             v = nx.ones(v.shape, type_as=v)
         Kv = nx.dot(K, v)
@@ -1251,7 +1252,7 @@ def sinkhorn_stabilized_unbalanced(
             u = uprev
             v = vprev
             break
-        if (cpt % 10 == 0 and not absorbing) or cpt == 0:
+        if cpt % 10 == 0 and not absorbing:
             # we can speed up the process by checking for the error only all
             # the 10th iterations
             err = nx.max(nx.abs(u - uprev)) / max(
