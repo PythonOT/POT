@@ -491,9 +491,7 @@ def expected_sliced_plan(
         weights = nx.exp(log_factors - nx.logsumexp(log_factors))
         cost = nx.sum(list_to_array(costs) * weights)
     else:  # uniform weights
-        if n_projections is None:
-            n_projections = projections.shape[1]
-        weights = nx.ones(n_projections, type_as=X_s) / n_projections
+        weights = nx.ones(len(plans), type_as=X_s) / len(plans)
 
     weights_e = nx.concatenate([plans[i].data * weights[i] for i in range(len(plans))])
     Xs_idx = nx.concatenate([plans[i].rows for i in range(len(plans))])
