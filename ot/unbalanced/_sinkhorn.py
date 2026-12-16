@@ -1550,8 +1550,10 @@ def sinkhorn_unbalanced_translation_invariant(
         else 0
     )
 
-    k_rho1 = k1 * reg_m1 / reg if reg_m1 != float("inf") else 0
-    k_rho2 = k2 * reg_m2 / reg if reg_m2 != float("inf") else 0
+    # with an exact marginal (reg_m = inf) these exponents tend to fi_2 and
+    # fi_1 instead of 0: the corresponding factor is then the mass of a (or b)
+    k_rho1 = k1 * reg_m1 / reg if reg_m1 != float("inf") else fi_2
+    k_rho2 = k2 * reg_m2 / reg if reg_m2 != float("inf") else fi_1
 
     if reg_m1 == float("inf") and reg_m2 == float("inf"):
         xi1, xi2 = 0, 0
