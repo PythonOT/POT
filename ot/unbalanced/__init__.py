@@ -39,7 +39,6 @@ __all__ = [
     "barycenter_unbalanced",
     "mm_unbalanced",
     "mm_unbalanced2",
-    "_get_loss_unbalanced",
     "lbfgsb_unbalanced",
     "lbfgsb_unbalanced2",
     "uot_1d",
