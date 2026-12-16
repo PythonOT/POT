@@ -155,6 +155,20 @@ def test_min_pivot_sliced():
     )
 
 
+@pytest.mark.parametrize("n_projections", [1, 3])
+def test_expected_sliced_uses_supplied_directions(n_projections):
+    # The two axes give opposite matchings, each with half the weight.
+    x = np.array([[3.0, 3.0], [1.0, 1.0]])
+    y = np.array([[2.0, 2.5], [3.0, 2.0]])
+    plan, cost, log = ot.sliced.expected_sliced_plan(
+        x, y, projections=np.eye(2), n_projections=n_projections, log=True
+    )
+
+    np.testing.assert_allclose(log["weights"], [0.5, 0.5])
+    np.testing.assert_allclose(plan, np.full((2, 2), 0.25))
+    np.testing.assert_allclose(cost, 2.625)
+
+
 def test_expected_sliced():
     n = 10
     m = 24
