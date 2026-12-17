@@ -520,6 +520,69 @@ def test_unbalanced_relaxation_parameters_pair(nx, method, reg_m1, reg_m2):
 
 
 @pytest.mark.parametrize(
+    "reg_m", [(float("inf"), 1.0), (float("inf"), 0.3), (1.0, float("inf"))]
+)
+def test_translation_invariant_semi_relaxed_unnormalized(nx, reg_m):
+    # the semi-relaxed translation invariant solver must keep the exact
+    # marginal when a and b do not sum to one
+    rng = np.random.RandomState(0)
+    a = 3 * rng.rand(6)
+    b = 2 * rng.rand(5)
+    M = rng.rand(6, 5)
+    reg = 0.1
+
+    ab, bb, Mb = nx.from_numpy(a, b, M)
+
+    G = ot.unbalanced.sinkhorn_unbalanced(
+        ab,
+        bb,
+        Mb,
+        reg,
+        reg_m,
+        method="sinkhorn_translation_invariant",
+        numItermax=100000,
+        stopThr=1e-13,
+    )
+    G_ref = ot.unbalanced.sinkhorn_knopp_unbalanced(
+        a, b, M, reg, reg_m, numItermax=100000, stopThr=1e-14
+    )
+    G = nx.to_numpy(G)
+    np.testing.assert_allclose(G, G_ref, atol=1e-8)
+    if reg_m[0] == float("inf"):
+        np.testing.assert_allclose(G.sum(1), a, atol=1e-8)
+    else:
+        np.testing.assert_allclose(G.sum(0), b, atol=1e-8)
+
+
+def test_translation_invariant_balanced_unnormalized(nx):
+    # with reg_m = (inf, inf) and equal masses the solver must match sinkhorn
+    rng = np.random.RandomState(0)
+    a = 3 * rng.rand(6)
+    b = 2 * rng.rand(5)
+    b *= a.sum() / b.sum()
+    M = rng.rand(6, 5)
+    reg = 0.1
+
+    ab, bb, Mb = nx.from_numpy(a, b, M)
+
+    G = ot.unbalanced.sinkhorn_unbalanced(
+        ab,
+        bb,
+        Mb,
+        reg,
+        (float("inf"), float("inf")),
+        method="sinkhorn_translation_invariant",
+        numItermax=100000,
+        stopThr=1e-13,
+    )
+    G_ref = ot.sinkhorn(a, b, M, reg, numItermax=100000, stopThr=1e-14)
+    G = nx.to_numpy(G)
+    np.testing.assert_allclose(G, G_ref, atol=1e-8)
+    np.testing.assert_allclose(G.sum(1), a, atol=1e-8)
+    np.testing.assert_allclose(G.sum(0), b, atol=1e-8)
+
+
+@pytest.mark.parametrize(
     "method",
     [
         "sinkhorn",
