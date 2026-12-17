@@ -554,6 +554,34 @@ def test_translation_invariant_semi_relaxed_unnormalized(nx, reg_m):
         np.testing.assert_allclose(G.sum(0), b, atol=1e-8)
 
 
+def test_translation_invariant_balanced_unnormalized(nx):
+    # with reg_m = (inf, inf) and equal masses the solver must match sinkhorn
+    rng = np.random.RandomState(0)
+    a = 3 * rng.rand(6)
+    b = 2 * rng.rand(5)
+    b *= a.sum() / b.sum()
+    M = rng.rand(6, 5)
+    reg = 0.1
+
+    ab, bb, Mb = nx.from_numpy(a, b, M)
+
+    G = ot.unbalanced.sinkhorn_unbalanced(
+        ab,
+        bb,
+        Mb,
+        reg,
+        (float("inf"), float("inf")),
+        method="sinkhorn_translation_invariant",
+        numItermax=100000,
+        stopThr=1e-13,
+    )
+    G_ref = ot.sinkhorn(a, b, M, reg, numItermax=100000, stopThr=1e-14)
+    G = nx.to_numpy(G)
+    np.testing.assert_allclose(G, G_ref, atol=1e-8)
+    np.testing.assert_allclose(G.sum(1), a, atol=1e-8)
+    np.testing.assert_allclose(G.sum(0), b, atol=1e-8)
+
+
 @pytest.mark.parametrize(
     "method",
     [
