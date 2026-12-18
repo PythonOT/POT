@@ -118,7 +118,7 @@ pl.clf()
 for idx_c, c in enumerate(clusters):
     C = dataset[(c - 1) * Nc]  # sample with c clusters
     # get 2d position for nodes
-    x = MDS(dissimilarity="precomputed", random_state=0).fit_transform(1 - C)
+    x = MDS(metric="precomputed", random_state=0).fit_transform(1 - C)
     pl.subplot(2, nlabels, c)
     pl.title("(graph) sample from label " + str(c), fontsize=14)
     plot_graph(x, C, binary=True, color="C0", s=50.0)
@@ -236,7 +236,7 @@ for idx_c, c in enumerate(clusters):
     F = dataset_features[(c - 1) * Nc]
     colors = [f"C{labels[i]}" for i in range(F.shape[0])]
     # get 2d position for nodes
-    x = MDS(dissimilarity="precomputed", random_state=0).fit_transform(1 - C)
+    x = MDS(metric="precomputed", random_state=0).fit_transform(1 - C)
     pl.subplot(2, nlabels, c)
     pl.title("(graph) sample from label " + str(c), fontsize=14)
     plot_graph(x, C, binary=True, color=colors, s=50)

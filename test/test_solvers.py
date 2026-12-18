@@ -631,6 +631,67 @@ def test_solve_sample_lazy(nx):
 
     np.testing.assert_allclose(sol0.plan, sol.lazy_plan[:], rtol=1e-5, atol=1e-5)
 
+@pytest.mark.parametrize("reg_type", ["KL", "entropy"])
+def test_solve_sample_lazy_value(nx, reg_type):
+    rng = np.random.RandomState(0)
+    X_s = rng.randn(25, 2)
+    X_t = rng.randn(15, 2) + 1
+    a = rng.rand(25)
+    a /= a.sum()
+    b = ot.utils.unif(15)
+
+    X_s, X_t, a, b = nx.from_numpy(X_s, X_t, a, b)
+
+    sol0 = ot.solve_sample(X_s, X_t, a, b, reg=1, reg_type=reg_type)
+    # small batches so that the value is accumulated over several of them
+    sol = ot.solve_sample(
+        X_s, X_t, a, b, reg=1, reg_type=reg_type, lazy=True, batch_size=4
+    )
+    np.testing.assert_allclose(
+        nx.to_numpy(sol0.value), nx.to_numpy(sol.value), rtol=1e-5
+    )
+
+    # The lazy regularization term must also build uniform marginals by default.
+    sol0 = ot.solve_sample(X_s, X_t, reg=1, reg_type=reg_type)
+    sol = ot.solve_sample(
+        X_s, X_t, reg=1, reg_type=reg_type, lazy=True, batch_size=4
+    )
+    np.testing.assert_allclose(
+        nx.to_numpy(sol0.value), nx.to_numpy(sol.value), rtol=1e-5
+    )
+
+    with pytest.raises(NotImplementedError):
+        ot.solve_sample(X_s, X_t, a, b, reg=1, reg_type="L2", lazy=True)
+
+
+@pytest.mark.parametrize("reg_type", ["KL", "entropy"])
+@pytest.mark.parametrize("debias", [True, "split"])
+@pytest.skip_backend("tf", reason="Debiasing is not implemented for TensorFlow")
+def test_solve_sample_lazy_debias_value(nx, reg_type, debias):
+    rng = np.random.RandomState(0)
+    X_s = rng.randn(25, 2)
+    X_t = rng.randn(15, 2) + 1
+    a = rng.rand(25)
+    a /= a.sum()
+    b = ot.utils.unif(15)
+
+    X_s, X_t, a, b = nx.from_numpy(X_s, X_t, a, b)
+    sol0 = ot.solve_sample(X_s, X_t, a, b, reg=1, reg_type=reg_type, debias=debias)
+    sol = ot.solve_sample(
+        X_s,
+        X_t,
+        a,
+        b,
+        reg=1,
+        reg_type=reg_type,
+        debias=debias,
+        lazy=True,
+        batch_size=4,
+    )
+    np.testing.assert_allclose(
+        nx.to_numpy(sol0.value), nx.to_numpy(sol.value), rtol=1e-5
+    )
+
 
 @pytest.mark.parametrize("metric", ["sqeuclidean", "euclidean", "cityblock"])
 def test_solve_sample_lazy_emd(nx, metric):
@@ -1232,4 +1293,35 @@ def test_solve_bary_sample_callable_metric(nx):
                 w=wb,
                 metric=custom_metric,
                 max_iter_bary=1,
+            )
+
+
+@pytest.mark.parametrize("reg_type", ["entropy", "KL"])
+def test_solve_jax_envelope_gradients(reg_type):
+    jax = pytest.importorskip("jax")
+    jnp = jax.numpy
+    M = np.array([[0.1, 0.3, 0.5], [0.4, 0.2, 0.3], [0.6, 0.4, 0.1]])
+    a = b = np.ones(3) / 3
+
+    def loss(M, a, b):
+        return ot.solve(
+            M, a, b, reg=0.1, reg_type=reg_type, grad="envelope", tol=1e-12
+        ).value
+
+    inputs = (M, a, b)
+    with jax.checking_leaks():
+        gradients = jax.grad(loss, argnums=(0, 1, 2))(*map(jnp.asarray, inputs))
+    for index, gradient in enumerate(gradients):
+        directions = (
+            np.eye(9).reshape(9, 3, 3)
+            if index == 0
+            else np.array([[1., -1., 0.], [0., 1., -1.]])
+        )
+        for direction in directions:
+            plus, minus = list(inputs), list(inputs)
+            plus[index] = plus[index] + 1e-5 * direction
+            minus[index] = minus[index] - 1e-5 * direction
+            finite_difference = (loss(*plus) - loss(*minus)) / 2e-5
+            np.testing.assert_allclose(
+                np.sum(np.asarray(gradient) * direction), finite_difference, atol=1e-7
             )
