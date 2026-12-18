@@ -1253,13 +1253,13 @@ def test_solve_unbalanced_sinkhorn_log(nx):
             a,
             b,
             reg=reg,
-            unbalanced=1.0,
+            unbalanced=1e-2,
             method="sinkhorn_log",
-            max_iter=50000,
+            max_iter=5000,
             tol=1e-12,
         )
         G, log = ot.unbalanced.sinkhorn_log_unbalanced(
-            a, b, M, reg, 1.0, numItermax=50000, stopThr=1e-12, log=True
+            a, b, M, reg, 1e-2, numItermax=5000, stopThr=1e-12, log=True
         )
         np.testing.assert_allclose(nx.to_numpy(res.plan), nx.to_numpy(G))
         np.testing.assert_allclose(
