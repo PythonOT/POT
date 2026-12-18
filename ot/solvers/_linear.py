@@ -11,7 +11,12 @@ General OT solvers with unified API
 from ..utils import OTResult, dist, split_sample_ratio, apply_scaler
 from ..lp import emd2, emd2_lazy, wasserstein_1d
 from ..backend import get_backend
-from ..unbalanced import mm_unbalanced, sinkhorn_knopp_unbalanced, lbfgsb_unbalanced
+from ..unbalanced import (
+    mm_unbalanced,
+    sinkhorn_knopp_unbalanced,
+    sinkhorn_log_unbalanced,
+    lbfgsb_unbalanced,
+)
 from ..bregman import (
     sinkhorn_log,
     empirical_sinkhorn2,
@@ -124,7 +129,12 @@ def solve(
         "TV", by default "KL".
     method : str, optional
         Method for solving the problem when multiple algorithms are available,
-        default None for automatic selection.
+        default None for automatic selection. For unbalanced OT, "sinkhorn"
+        uses the Sinkhorn solver and "sinkhorn_log" the Sinkhorn solver in the
+        log domain, which is more stable for small ``reg`` (both require
+        ``reg > 0``, ``reg_type="KL"`` and ``unbalanced_type="KL"``), "mm" uses the
+        majorization-minimization solver (requires ``reg_type`` equal to
+        ``unbalanced_type``, "KL" or "L2") and "lbfgsb" uses the L-BFGS-B solver.
     n_threads : int, optional
         Number of OMP threads for exact OT solver, by default 1
     max_iter : int, optional
@@ -348,6 +358,41 @@ def solve(
             plan = log["G"]
             status = log["warning"] if log["warning"] is not None else "Converged"
 
+        elif method in ["sinkhorn", "sinkhorn_log"]:
+            raise ValueError(
+                "method='{}' solves entropic regularized OT and requires reg > 0".format(
+                    method
+                )
+            )
+
+        elif unbalanced_type.lower() in ["kl", "l2"] and method == "lbfgsb":
+            # unbalanced exact OT with L-BFGS-B
+            if max_iter is None:
+                max_iter = 1000
+            if tol is None:
+                tol = 1e-12
+            if isinstance(reg_type, str):
+                reg_type = reg_type.lower()
+
+            plan, log = lbfgsb_unbalanced(
+                a,
+                b,
+                M,
+                reg=reg,
+                reg_m=unbalanced,
+                c=c,
+                reg_div=reg_type,
+                regm_div=unbalanced_type,
+                numItermax=max_iter,
+                stopThr=tol,
+                verbose=verbose,
+                log=True,
+                G0=plan_init,
+            )
+
+            value_linear = log["cost"]
+            value = log["total_cost"]
+
         elif unbalanced_type.lower() in ["kl", "l2"]:  # unbalanced exact OT
             # default values for exact unbalanced OT
             if max_iter is None:
@@ -374,6 +419,11 @@ def solve(
             value = log["total_cost"]
 
         elif unbalanced_type.lower() == "tv":
+            if method == "mm":
+                raise ValueError(
+                    "method='mm' does not support unbalanced_type='TV', use "
+                    "method='lbfgsb' or method=None"
+                )
             if max_iter is None:
                 max_iter = 1000
             if tol is None:
@@ -539,23 +589,72 @@ def solve(
                 )
 
         else:  # unbalanced AND regularized OT
-            if (
+            kl_kl = (
                 not isinstance(reg_type, tuple)
                 and reg_type.lower() in ["kl"]
                 and unbalanced_type.lower() == "kl"
-            ):
+            )
+
+            if method in ["sinkhorn", "sinkhorn_log"] and not kl_kl:
+                raise ValueError(
+                    "method='{}' requires reg_type='KL' and unbalanced_type='KL', "
+                    "got reg_type={} and unbalanced_type={}".format(
+                        method, reg_type, unbalanced_type
+                    )
+                )
+
+            if method == "mm":
+                if (
+                    isinstance(reg_type, tuple)
+                    or reg_type.lower() != unbalanced_type.lower()
+                    or unbalanced_type.lower() not in ["kl", "l2"]
+                ):
+                    raise ValueError(
+                        "method='mm' requires reg_type and unbalanced_type to be "
+                        "the same divergence, 'KL' or 'L2', got reg_type={} and "
+                        "unbalanced_type={}".format(reg_type, unbalanced_type)
+                    )
+
+                if max_iter is None:
+                    max_iter = 1000
+                if tol is None:
+                    tol = 1e-12
+
+                plan, log = mm_unbalanced(
+                    a,
+                    b,
+                    M,
+                    reg_m=unbalanced,
+                    c=c,
+                    reg=reg,
+                    div=unbalanced_type,
+                    numItermax=max_iter,
+                    stopThr=tol,
+                    log=True,
+                    verbose=verbose,
+                    G0=plan_init,
+                )
+
+                value_linear = log["cost"]
+                value = log["total_cost"]
+
+            elif kl_kl and method != "lbfgsb":
                 if max_iter is None:
                     max_iter = 1000
                 if tol is None:
                     tol = 1e-9
 
-                plan, log = sinkhorn_knopp_unbalanced(
+                if method == "sinkhorn_log":
+                    solver = sinkhorn_log_unbalanced
+                else:
+                    solver = sinkhorn_knopp_unbalanced
+
+                plan, log = solver(
                     a,
                     b,
                     M,
                     reg=reg,
                     reg_m=unbalanced,
-                    method=method,
                     reg_type=reg_type,
                     c=c,
                     warmstart=potentials_init,

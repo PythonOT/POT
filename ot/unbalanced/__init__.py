@@ -11,6 +11,7 @@ Solvers related to Unbalanced Optimal Transport problems.
 # All submodules and packages
 from ._sinkhorn import (
     sinkhorn_knopp_unbalanced,
+    sinkhorn_log_unbalanced,
     sinkhorn_unbalanced,
     sinkhorn_stabilized_unbalanced,
     sinkhorn_unbalanced_translation_invariant,
@@ -30,6 +31,7 @@ from ._sliced import sliced_unbalanced_ot, unbalanced_sliced_ot
 
 __all__ = [
     "sinkhorn_knopp_unbalanced",
+    "sinkhorn_log_unbalanced",
     "sinkhorn_unbalanced",
     "sinkhorn_stabilized_unbalanced",
     "sinkhorn_unbalanced_translation_invariant",

@@ -50,6 +50,9 @@ CASES = {
     "sinkhorn_unbalanced": lambda i: ot.sinkhorn_unbalanced(
         i["a"], i["b"], i["M"], 1.0, 1.0
     ),
+    "sinkhorn_unbalanced_log": lambda i: ot.sinkhorn_unbalanced(
+        i["a"], i["b"], i["M"], 1.0, 1.0, method="sinkhorn_log"
+    ),
     "solve": lambda i: ot.solve(i["M"], i["a"], i["b"], reg=1.0).plan,
     "solve_sample": lambda i: ot.solve_sample(i["xs"], i["xt"], i["a"], i["b"]).plan,
     "solve_gromov": lambda i: ot.solve_gromov(i["C1"], i["C2"]).plan,

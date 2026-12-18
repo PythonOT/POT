@@ -731,6 +731,9 @@ linear term.
 
     + :code:`method='sinkhorn'` calls :any:`ot.unbalanced.sinkhorn_knopp_unbalanced`
       the generalized Sinkhorn algorithm [25]_ [10]_.
+    + :code:`method='sinkhorn_log'` calls :any:`ot.unbalanced.sinkhorn_log_unbalanced`
+      the generalized Sinkhorn algorithm in the log domain, more stable for small
+      regularization [25]_ [10]_.
     + :code:`method='sinkhorn_stabilized'` calls :any:`ot.unbalanced.sinkhorn_stabilized_unbalanced`
       the log stabilized version of the algorithm [10]_.
 
