@@ -1120,6 +1120,8 @@ def solve_sample(
             grad=grad,
             random_state=random_state,
             debias=False,
+            n_projections=n_projections,
+            projections=projections,
         )
 
         nx = get_backend(X_a, X_b, a, b)

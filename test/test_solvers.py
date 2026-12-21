@@ -974,6 +974,22 @@ def test_solve_sample_scaler_both_inputs(nx, debias, reg):
     np.testing.assert_allclose(nx.to_numpy(sol.value), nx.to_numpy(expected.value))
 
 
+@pytest.mark.parametrize("method", ["sliced", "max_sliced"])
+@pytest.skip_backend("tf", reason="Debiasing is not implemented for TensorFlow")
+def test_solve_sample_debias_projections(nx, method):
+    rng = np.random.RandomState(0)
+    x, y = rng.randn(6, 3), rng.randn(5, 3) + 1
+    xb, yb, P = nx.from_numpy(x, y, ot.sliced.get_random_projections(3, 4, seed=1))
+
+    def value(u, v, **kwargs):
+        sol = ot.solve_sample(u, v, method=method, projections=P, **kwargs)
+        return nx.to_numpy(sol.value)
+
+    expected = value(xb, yb) - 0.5 * (value(xb, xb) + value(yb, yb))
+
+    np.testing.assert_allclose(value(xb, yb, debias=True), expected)
+
+
 def test_solve_sample_bsp(nx):
     n_samples_s = 10
     n_samples_t = 10  # same number of samples for source and target
