@@ -1441,7 +1441,6 @@ def test_convolutional_barycenter_kernel_underflow_warns():
     cross the image, and the barycenter collapses towards the arithmetic mean
     of the inputs, which reads as an over-diffuse result rather than an error.
     """
-    rng = np.random.RandomState(0)
     n, sigma, sep = 32, 0.06, 0.15
     t = np.linspace(0, 1, n)
     X, Y = np.meshgrid(t, t, indexing="ij")
