@@ -23,6 +23,7 @@
 
 #### Closed issues
 
+- Fix `ot.unbalanced.sinkhorn_stabilized_unbalanced` (also `method="sinkhorn_stabilized"` in `ot.unbalanced.sinkhorn_unbalanced`) returning a wrong plan once the scalings are absorbed: the absorption reset `v` to ones without rescaling it, and after absorption the stopping criterion, relative to `max(|u|, 1)`, could stop before the small entries of `u` converged. The scalings are now rescaled so that the dual potentials are unchanged by the absorption, and after absorption the error is the entrywise relative change of `u` (PR #907, Issue #711)
 - Fix `ot.unbalanced.uot_1d` with a semi-relaxed `reg_m` (one side `float("inf")`) on batched inputs: the KL penalty was summed over the whole batch and added to every batch element, so `ot.sliced_unbalanced_ot` with a semi-relaxed `reg_m` returned a value inflated by about `n_projections` times the mean KL term (PR #952, Issue #951)
 - Fix `ot.gaussian.bures_wasserstein_distance(..., paired=True)` returning incorrectly broadcast distances or raising an error for unequal batch sizes, instead of returning all crossed distances as documented. (PR #909)
 - Fix dead links in the README (three example gallery pages and the reference [39]), the user guide and the contributing guide (PR #928)
