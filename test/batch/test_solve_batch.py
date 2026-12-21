@@ -27,7 +27,7 @@ from ot.backend import torch
 
 @pytest.mark.parametrize("reg", [None, 0, 1e-0])
 @pytest.mark.parametrize("method", ["auto", "proximal", "sinkhorn", "log_sinkhorn"])
-@pytest.mark.parametrize("reg_type", ["kl", "entropy"])
+@pytest.mark.parametrize("reg_type", ["kl", "KL", "entropy"])
 def test_solve_batch_vs_solve(reg, method, reg_type):
     """Check that solve_batch gives the same results as solve for each instance in the batch."""
 
