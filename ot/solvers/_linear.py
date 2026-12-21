@@ -1095,7 +1095,7 @@ def solve_sample(
         )
 
     if scaler is not None:
-        X_a, Xb = apply_scaler(X_a, X_b, scaler=scaler)
+        X_a, X_b = apply_scaler(X_a, X_b, scaler=scaler)
 
     if debias:
         dict_params = dict(
@@ -1120,6 +1120,8 @@ def solve_sample(
             grad=grad,
             random_state=random_state,
             debias=False,
+            n_projections=n_projections,
+            projections=projections,
         )
 
         nx = get_backend(X_a, X_b, a, b)
@@ -1432,6 +1434,8 @@ def solve_sample(
             Q, R, X, log = factored_optimal_transport(
                 X_a,
                 X_b,
+                a=a,
+                b=b,
                 reg=reg,
                 r=rank,
                 log=True,

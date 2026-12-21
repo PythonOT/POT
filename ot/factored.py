@@ -112,7 +112,8 @@ def factored_optimal_transport(
     else:
         X = X0
 
-    w = nx.ones(r, type_as=Xa) / r
+    mass = nx.sum(a)
+    w = nx.ones(r, type_as=Xa) * mass / r
 
     def solve_ot(X1, X2, w1, w2):
         M = dist(X1, X2)
@@ -133,7 +134,7 @@ def factored_optimal_transport(
         Ga, loga = solve_ot(Xa, X, a, w)
         Gb, logb = solve_ot(X, Xb, w, b)
 
-        X = 0.5 * (nx.dot(Ga.T, Xa) + nx.dot(Gb, Xb)) * r
+        X = 0.5 * (nx.dot(Ga.T, Xa) + nx.dot(Gb, Xb)) * r / mass
 
         delta = nx.norm(X - old_X)
         if delta < stopThr:
@@ -150,7 +151,7 @@ def factored_optimal_transport(
             "vb": logb["v"],
             "costa": loga["cost"],
             "costb": logb["cost"],
-            "lazy_plan": get_lowrank_lazytensor(Ga * r, Gb.T, nx=nx),
+            "lazy_plan": get_lowrank_lazytensor(Ga * r / mass, Gb.T, nx=nx),
         }
         return Ga, Gb, X, log_dic
 
