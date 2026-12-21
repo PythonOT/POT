@@ -350,6 +350,7 @@ def solve_batch(
             f"Unknown method: {method}. Must be one of {solve_batch_method_lst}."
         )
 
+    reg_type = reg_type.lower()
     if reg_type not in solve_batch_reg_type_lst:
         raise ValueError(
             f"Unknown reg_type: {reg_type}. Must be one of {solve_batch_reg_type_lst}."
