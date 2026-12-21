@@ -1095,7 +1095,7 @@ def solve_sample(
         )
 
     if scaler is not None:
-        X_a, Xb = apply_scaler(X_a, X_b, scaler=scaler)
+        X_a, X_b = apply_scaler(X_a, X_b, scaler=scaler)
 
     if debias:
         dict_params = dict(

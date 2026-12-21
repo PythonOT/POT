@@ -959,6 +959,21 @@ def test_solve_sample_factored_weights(nx, debias, reg):
         np.testing.assert_allclose(plan.sum(0), b, atol=1e-7)
 
 
+@pytest.mark.parametrize("reg", [None, 1])
+@pytest.mark.parametrize("debias", [False, True, "split"])
+@pytest.skip_backend("tf", reason="Debiasing is not implemented for TensorFlow")
+def test_solve_sample_scaler_both_inputs(nx, debias, reg):
+    rng = np.random.RandomState(0)
+    x, y = rng.randn(6, 2), rng.randn(5, 2) + 1
+    xb, yb = nx.from_numpy(x, y)
+
+    kw = dict(debias=debias, reg=reg)
+    sol = ot.solve_sample(xb, yb, scaler=lambda z: 10 * z, **kw)
+    expected = ot.solve_sample(10 * xb, 10 * yb, **kw)
+
+    np.testing.assert_allclose(nx.to_numpy(sol.value), nx.to_numpy(expected.value))
+
+
 def test_solve_sample_bsp(nx):
     n_samples_s = 10
     n_samples_t = 10  # same number of samples for source and target
