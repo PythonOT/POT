@@ -934,6 +934,31 @@ def test_solve_sample_debias(nx, debias, reg):
     assert_allclose_sol(sol, solb)
 
 
+@pytest.mark.parametrize("reg", [None, 1])
+@pytest.mark.parametrize("debias", [False, True, "split"])
+@pytest.skip_backend("tf", reason="Debiasing is not implemented for TensorFlow")
+def test_solve_sample_factored_weights(nx, debias, reg):
+    rng = np.random.RandomState(0)
+    x, y = rng.randn(4, 2), rng.randn(3, 2) + 1
+    na, nb = np.array([3, 1, 2, 1]), np.array([4, 1, 2])
+    a, b = na / na.sum(), nb / nb.sum()
+    xb, yb, ab, bb, xr, yr = nx.from_numpy(
+        x, y, a, b, np.repeat(x, na, axis=0), np.repeat(y, nb, axis=0)
+    )
+
+    kw = dict(method="factored", rank=3, debias=debias, reg=reg)
+    nx.seed(0)  # random initialization of the intermediate support
+    sol = ot.solve_sample(xb, yb, ab, bb, **kw)
+    nx.seed(0)
+    sol_rep = ot.solve_sample(xr, yr, **kw)
+
+    np.testing.assert_allclose(nx.to_numpy(sol.value), nx.to_numpy(sol_rep.value))
+    if not debias:
+        plan = nx.to_numpy(sol.plan)
+        np.testing.assert_allclose(plan.sum(1), a, atol=1e-7)
+        np.testing.assert_allclose(plan.sum(0), b, atol=1e-7)
+
+
 def test_solve_sample_bsp(nx):
     n_samples_s = 10
     n_samples_t = 10  # same number of samples for source and target
