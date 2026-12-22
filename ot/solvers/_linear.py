@@ -500,13 +500,18 @@ def solve(
                     )
 
                 if grad == "envelope":  # set the gradient at convergence
+                    grad_a, grad_b = potentials
+                    if reg_type.lower() == "kl":
+                        # the reference measure a b^T also depends on a and b
+                        grad_a = grad_a - nx.log(a)
+                        grad_b = grad_b - nx.log(b)
                     value = nx.set_gradients(
                         value,
                         (M0, a0, b0),
                         (
                             plan,
-                            reg * (potentials[0] - potentials[0].mean()),
-                            reg * (potentials[1] - potentials[1].mean()),
+                            reg * (grad_a - grad_a.mean()),
+                            reg * (grad_b - grad_b.mean()),
                         ),
                     )
 

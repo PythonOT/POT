@@ -265,7 +265,9 @@ def test_solve_detach():
 
 
 @pytest.mark.skipif(not torch, reason="torch no installed")
-def test_solve_envelope():
+@pytest.mark.parametrize("reg_type", ["KL", "entropy"])
+@pytest.mark.parametrize("weights", ["uniform", "random"])
+def test_solve_envelope(reg_type, weights):
     n_samples_s = 10
     n_samples_t = 7
     n_features = 2
@@ -273,15 +275,19 @@ def test_solve_envelope():
 
     x = rng.randn(n_samples_s, n_features)
     y = rng.randn(n_samples_t, n_features)
-    a = ot.utils.unif(n_samples_s)
-    b = ot.utils.unif(n_samples_t)
+    if weights == "uniform":
+        a = ot.utils.unif(n_samples_s)
+        b = ot.utils.unif(n_samples_t)
+    else:
+        a = rng.dirichlet(np.ones(n_samples_s))
+        b = rng.dirichlet(np.ones(n_samples_t))
     M = ot.dist(x, y)
 
     a = torch.tensor(a, requires_grad=True)
     b = torch.tensor(b, requires_grad=True)
     M = torch.tensor(M, requires_grad=True)
 
-    sol0 = ot.solve(M, a, b, reg=10, grad="envelope")
+    sol0 = ot.solve(M, a, b, reg=10, reg_type=reg_type, grad="envelope")
     sol0.value.backward()
 
     gM0 = M.grad.clone()
@@ -292,7 +298,7 @@ def test_solve_envelope():
     b = torch.tensor(b, requires_grad=True)
     M = torch.tensor(M, requires_grad=True)
 
-    sol = ot.solve(M, a, b, reg=10, grad="autodiff")
+    sol = ot.solve(M, a, b, reg=10, reg_type=reg_type, grad="autodiff")
     sol.value.backward()
 
     gM = M.grad.clone()
@@ -1301,7 +1307,8 @@ def test_solve_jax_envelope_gradients(reg_type):
     jax = pytest.importorskip("jax")
     jnp = jax.numpy
     M = np.array([[0.1, 0.3, 0.5], [0.4, 0.2, 0.3], [0.6, 0.4, 0.1]])
-    a = b = np.ones(3) / 3
+    a = np.array([0.5, 0.3, 0.2])
+    b = np.array([0.2, 0.2, 0.6])
 
     def loss(M, a, b):
         return ot.solve(
