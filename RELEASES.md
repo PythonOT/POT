@@ -55,6 +55,7 @@
 - Fix docstring errors (wrong or duplicated parameters, typos) and fix the file patterns of the ruff hooks in `.pre-commit-config.yaml` (PR #888)
 - Fix `from ot import *`, `from ot.lp import *` and `from ot.unbalanced import *`, which raised an `AttributeError` because `__all__` listed names that the modules do not have (PR #955)
 - Fix `arange` in all backends silently ignoring the dtype of `type_as` (and the device in the NumPy, JAX, TensorFlow and CuPy backends), unlike `zeros`, `ones` and `full`. `roll_cols` in `ot.lp.solver_circle` no longer passes a plain Python `int` as `type_as` (PR #903, Issue #864)
+- Fix the gradient of `ot.solve` and `ot.solve_sample` with respect to the weights `a` and `b` for `grad="envelope"` and `reg_type="KL"` (the default), which missed the dependence of the reference measure `a b^T` on the weights and was wrong for non-uniform weights (PR #967)
 
 ## 0.9.7.post1
 
