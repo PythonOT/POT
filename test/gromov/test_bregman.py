@@ -1750,3 +1750,34 @@ def test_not_implemented_solver():
         ot.gromov.entropic_fused_gromov_wasserstein(
             M, C1, C2, p, q, "square_loss", epsilon=1e-1, solver=solver
         )
+
+
+@pytest.mark.parametrize("stop_criterion", ["barycenter", "loss"])
+def test_entropic_fgw_barycenter_updates_features(nx, stop_criterion):
+    rng = np.random.RandomState(0)
+    Ys = [rng.randn(8, 2) + 5, rng.randn(10, 2) + 5]
+    Cs = [ot.dist(Y) / ot.dist(Y).max() for Y in Ys]
+    ps = [ot.unif(8), ot.unif(10)]
+    p = ot.unif(4)
+    lambdas = [0.3, 0.7]
+
+    Ysb = nx.from_numpy(*Ys)
+    Csb = nx.from_numpy(*Cs)
+    psb = nx.from_numpy(*ps)
+    Y, C, log = ot.gromov.entropic_fused_gromov_barycenters(
+        4,
+        Ysb,
+        Csb,
+        psb,
+        nx.from_numpy(p),
+        lambdas,
+        epsilon=0.1,
+        stop_criterion=stop_criterion,
+        random_state=0,
+        log=True,
+    )
+    T = nx.to_numpy(*log["T"])
+
+    # the features are the barycentric projection of the last transport plans
+    expected = sum(w * Tk @ Yk for w, Tk, Yk in zip(lambdas, T, Ys)) / p[:, None]
+    np.testing.assert_allclose(nx.to_numpy(Y), expected)
