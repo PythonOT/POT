@@ -242,7 +242,7 @@ def make_gauss_hd(
     )
 
     Xs = multivariate_normal.rvs(mean=mu[0], cov=S[0], size=ns)
-    Xt = multivariate_normal.rvs(mean=mu[1], cov=S[1], size=ns)
+    Xt = multivariate_normal.rvs(mean=mu[1], cov=S[1], size=nt)
 
     ms = mu[0]
     mt = mu[1]
