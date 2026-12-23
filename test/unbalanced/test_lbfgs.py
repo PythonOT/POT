@@ -11,6 +11,8 @@ import numpy as np
 import ot
 import pytest
 
+from ot.backend import torch
+
 
 @pytest.mark.parametrize(
     "reg_div,regm_div,returnCost",
@@ -293,6 +295,39 @@ def test_lbfgsb_marginals(nx, reg_div, regm_div, returnCost):
 
     np.testing.assert_allclose(nx.to_numpy(G), nx.to_numpy(G0), atol=1e-06)
     np.testing.assert_allclose(nx.to_numpy(loss), nx.to_numpy(loss0), atol=1e-06)
+
+
+def test_lbfgsb_type_devices(nx):
+    rng = np.random.RandomState(42)
+    xs = rng.randn(5, 2)
+    xt = rng.randn(6, 2)
+    M = ot.dist(xs, xt)
+    a, b = ot.unif(5), ot.unif(6)
+
+    for tp in nx.__type_list__:
+        print(nx.dtype_device(tp))
+
+        ab, bb, Mb = nx.from_numpy(a, b, M, type_as=tp)
+
+        G, log = ot.unbalanced.lbfgsb_unbalanced(ab, bb, Mb, reg=1, reg_m=10, log=True)
+        nx.assert_same_dtype_device(Mb, G)
+        nx.assert_same_dtype_device(Mb, log["cost"])
+        nx.assert_same_dtype_device(Mb, log["total_cost"])
+
+        res = ot.solve(Mb, ab, bb, unbalanced=1, unbalanced_type="TV")
+        nx.assert_same_dtype_device(Mb, res.plan)
+        nx.assert_same_dtype_device(Mb, res.value_linear)
+
+
+@pytest.mark.skipif(not torch, reason="No torch available")
+def test_lbfgsb_cost_requires_no_grad():
+    M = torch.rand(5, 6, dtype=torch.float64, requires_grad=True)
+    a = torch.ones(5, dtype=torch.float64) / 5
+    b = torch.ones(6, dtype=torch.float64) / 6
+
+    _, log = ot.unbalanced.lbfgsb_unbalanced(a, b, M, reg=1, reg_m=10, log=True)
+
+    assert not log["cost"].requires_grad
 
 
 def test_lbfgsb_wrong_divergence(nx):

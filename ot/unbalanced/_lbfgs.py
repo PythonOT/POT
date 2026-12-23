@@ -329,7 +329,8 @@ def lbfgsb_unbalanced(
     G = nx.from_numpy(res.x.reshape(M.shape), type_as=M0)
 
     if log:
-        log = {"cost": nx.sum(G * M), "res": res}
+        # G is a constant here, so a cost attached to M0 would have a wrong gradient
+        log = {"cost": nx.sum(G * nx.detach(M0)), "res": res}
         log["total_cost"] = nx.from_numpy(res.fun, type_as=M0)
         return G, log
     else:
