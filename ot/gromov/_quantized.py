@@ -128,7 +128,7 @@ def quantized_fused_gromov_wasserstein_partitioned(
         Required as input if ``build_OT=True``.
     MR : array-like, shape (npart1, npart2), optional. (Default is None)
         Metric cost matrix between features of representants across spaces.
-    alpha: float, optional. Default is None.
+    alpha: float, optional. Default is 1.0.
         FGW trade-off parameter in :math:`]0, 1]` between structure and features.
         If ``alpha = 1`` features are ignored hence computing qGW.
     build_OT: bool, optional. Default is False
@@ -783,7 +783,7 @@ def quantized_fused_gromov_wasserstein(
         FGW trade-off parameter in :math:`]0, 1]` between structure and features.
         If ``alpha = 1`` features are ignored hence computing qGW, if ``alpha=0``
         structures are ignored and we compute the quantized Wasserstein transport.
-    part_method : str, optional. Default is ``spectral``.
+    part_method : str, optional. Default is ``fluid``.
         Partitioning algorithm to use among {``random``, ``louvain``, ``fluid``,
         ``spectral``, ``louvain_fused``, ``fluid_fused``, ``spectral_fused``, ``GW``, ``FGW``}.
         If ``part_method`` is one of {``louvain_fused``, ``fluid_fused``, ``spectral_fused``},
@@ -794,7 +794,7 @@ def quantized_fused_gromov_wasserstein(
         If ``part_method`` is ``GW`` or ``FGW``, a (F)GW projection is used.
         If ``louvain`` is used, the requested number of partitions is
         ignored.
-    rep_method : str, optional. Default is ``pagerank``.
+    rep_method : str, optional. Default is ``random``.
         Selection method for node representant in each partition.
         Can be either ``random`` (random sampling within each partition), or
         ``pagerank`` or ``pagerank_fused`` to select a node with maximal pagerank with respect to

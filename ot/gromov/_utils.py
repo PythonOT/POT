@@ -939,7 +939,7 @@ def div_to_product(pi, a, b, pi1=None, pi2=None, divergence="kl", mass=True, nx=
         Only used in case of Kullback-Leibler divergence.
     divergence : string, default = "kl"
         Bregman divergence, either "kl" (Kullback-Leibler divergence) or "l2" (half-squared L2 divergence)
-    mass : bool, optional. Default is False.
+    mass : bool, optional. Default is True.
         Only used in case of Kullback-Leibler divergence.
         If False, calculate the relative entropy.
         If True, calculate the Kullback-Leibler divergence.

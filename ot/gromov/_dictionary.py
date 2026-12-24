@@ -74,7 +74,7 @@ def gromov_wasserstein_dictionary_learning(
     q : array-like, shape (nt,), optional
         Distribution in the embedding space whose structure will be learned. Default is None and corresponds to uniform distributions.
     epochs: int, optional
-        Number of epochs used to learn the dictionary. Default is 32.
+        Number of epochs used to learn the dictionary. Default is 20.
     batch_size: int, optional
         Batch size for each stochastic gradient update of the dictionary. Set to the dataset size if the provided batch_size is higher than the dataset size. Default is 32.
     learning_rate: float, optional
@@ -652,7 +652,7 @@ def fused_gromov_wasserstein_dictionary_learning(
     q : array-like, shape (nt,), optional
         Distribution in the embedding space whose structure will be learned. Default is None and corresponds to uniform distributions.
     epochs: int, optional
-        Number of epochs used to learn the dictionary. Default is 32.
+        Number of epochs used to learn the dictionary. Default is 20.
     batch_size: int, optional
         Batch size for each stochastic gradient update of the dictionary. Set to the dataset size if the provided batch_size is higher than the dataset size. Default is 32.
     learning_rate_C: float, optional

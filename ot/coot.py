@@ -116,7 +116,7 @@ def co_optimal_transport(
     eval_bcd : int, optional (default = 1)
         Multiplier of iteration at which the COOT cost is evaluated. For example,
         if `eval_bcd = 8`, then the cost is calculated at iterations 8, 16, 24, etc...
-    nits_ot : int, optional (default = 100)
+    nits_ot : int, optional (default = 500)
         Number of iterations to solve each of the
         two optimal transport problems in each BCD iteration.
     tol_sinkhorn : float, optional (default = 1e-7)
@@ -428,7 +428,7 @@ def co_optimal_transport2(
     eval_bcd : int, optional (default = 1)
         Multiplier of iteration at which the COOT cost is evaluated. For example,
         if `eval_bcd = 8`, then the cost is calculated at iterations 8, 16, 24, etc...
-    nits_ot : int, optional (default = 100)
+    nits_ot : int, optional (default = 500)
         Number of iterations to solve each of the
         two optimal transport problems in each BCD iteration.
     tol_sinkhorn : float, optional (default = 1e-7)

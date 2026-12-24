@@ -1688,7 +1688,7 @@ class EMDLaplaceTransport(BaseTransport):
         :ref:`[6] <references-emdlaplacetransport>`, respectively.
     reg_lap : float, optional (default=1)
         Laplacian regularization parameter
-    reg_src : float, optional (default=0.5)
+    reg_src : float, optional (default=1.0)
         Source relative importance in regularization
     metric : string, optional (default="sqeuclidean")
         The ground metric for the Wasserstein problem
@@ -1703,11 +1703,11 @@ class EMDLaplaceTransport(BaseTransport):
         it is set to 3 or the average pairwise squared Euclidean distance, respectively.
     max_iter : int, optional (default=100)
         Max number of BCD iterations
-    tol : float, optional (default=1e-5)
+    tol : float, optional (default=1e-9)
         Stop threshold on relative loss decrease (>0)
-    max_inner_iter : int, optional (default=10)
+    max_inner_iter : int, optional (default=100000)
         Max number of iterations (inner CG solver)
-    inner_tol : float, optional (default=1e-6)
+    inner_tol : float, optional (default=1e-9)
         Stop threshold on error (inner CG solver) (>0)
     log : int, optional (default=False)
         Controls the logs of the optimization algorithm
@@ -2192,7 +2192,7 @@ class UnbalancedSinkhornTransport(BaseTransport):
     max_iter : int, float, optional (default=10)
         The minimum number of iteration before stopping the optimization
         algorithm if it has not converged
-    tol : float, optional (default=10e-9)
+    tol : float, optional (default=1e-9)
         Stop threshold on error (inner sinkhorn solver) (>0)
     verbose : bool, optional (default=False)
         Controls the verbosity of the optimization algorithm
@@ -2321,7 +2321,7 @@ class JCPOTTransport(BaseTransport):
 
     Parameters
     ----------
-    reg_e : float, optional (default=1)
+    reg_e : float, optional (default=0.1)
         Entropic regularization parameter
     max_iter : int, float, optional (default=10)
         The minimum number of iteration before stopping the optimization
