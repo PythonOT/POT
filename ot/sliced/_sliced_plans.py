@@ -241,7 +241,7 @@ def min_sliced_transport_plan(
     metric: str, optional (default='sqeuclidean')
         Metric to be used. Only works with either of the strings
         `'sqeuclidean'`, `'minkowski'`, `'cityblock'`,  or `'euclidean'`.
-    p: float, optional (default=1.0)
+    p: float, optional (default=2)
          The p-norm to apply for if metric='minkowski'
     n_projections : int, optional
         The number of projection directions. Required if projections is None.

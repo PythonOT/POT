@@ -966,7 +966,7 @@ def emd2_lazy(
     log: boolean, optional (default=False)
         If True, returns a dictionary containing the cost, dual variables,
         and optionally the transport plan (sparse format)
-    return_matrix: boolean, optional (default=False)
+    return_matrix: boolean, optional (default=True)
         If True, returns the optimal transportation matrix in the log (sparse format)
     center_dual: boolean, optional (default=True)
         If True, centers the dual potential using :py:func:`ot.lp.center_ot_dual`

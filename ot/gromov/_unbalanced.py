@@ -165,7 +165,7 @@ def fused_unbalanced_across_spaces_divergence(
     tol : float, optional (default = 1e-7)
         Tolerance of BCD scheme. If the L1-norm between the current and previous
         sample couplings is under this threshold, then stop BCD scheme.
-    max_iter_ot : int, optional (default = 100)
+    max_iter_ot : int, optional (default = 500)
         Number of iterations to solve each of the
         two unbalanced optimal transport problems in each BCD iteration.
     tol_ot : float, optional (default = 1e-7)
@@ -543,7 +543,7 @@ def unbalanced_co_optimal_transport(
         - If `divergence` = "kl", then Div is the Kullback-Leibler divergence.
 
         - If `divergence` = "l2", then Div is the half squared Euclidean norm.
-    unbalanced_solver : string, optional (default = "sinkhorn")
+    unbalanced_solver : string, optional (default = "mm")
         Solver for the unbalanced OT subroutine.
 
         - If `divergence` = "kl", then `unbalanced_solver` can be: "sinkhorn", "sinkhorn_log", "mm", "lbfgsb"
@@ -571,7 +571,7 @@ def unbalanced_co_optimal_transport(
     tol : float, optional (default = 1e-7)
         Tolerance of BCD scheme. If the L1-norm between the current and previous
         sample couplings is under this threshold, then stop BCD scheme.
-    max_iter_ot : int, optional (default = 100)
+    max_iter_ot : int, optional (default = 500)
         Number of iterations to solve each of the
         two unbalanced optimal transport problems in each BCD iteration.
     tol_ot : float, optional (default = 1e-7)
@@ -755,7 +755,7 @@ def unbalanced_co_optimal_transport2(
     tol : float, optional (default = 1e-7)
         Tolerance of BCD scheme. If the L1-norm between the current and previous
         sample couplings is under this threshold, then stop BCD scheme.
-    max_iter_ot : int, optional (default = 100)
+    max_iter_ot : int, optional (default = 500)
         Number of iterations to solve each of the
         two unbalanced optimal transport problems in each BCD iteration.
     tol_ot : float, optional (default = 1e-7)
@@ -960,7 +960,7 @@ def fused_unbalanced_gromov_wasserstein(
         - If `divergence` = "kl", then Div is the Kullback-Leibler divergence.
 
         - If `divergence` = "l2", then Div is the half squared Euclidean norm.
-    unbalanced_solver : string, optional (default = "sinkhorn")
+    unbalanced_solver : string, optional (default = "mm")
         Solver for the unbalanced OT subroutine.
 
         - If `divergence` = "kl", then `unbalanced_solver` can be: "sinkhorn", "sinkhorn_log", "mm", "lbfgsb"
@@ -981,7 +981,7 @@ def fused_unbalanced_gromov_wasserstein(
     tol : float, optional (default = 1e-7)
         Tolerance of BCD scheme. If the L1-norm between the current and previous
         sample couplings is under this threshold, then stop BCD scheme.
-    max_iter_ot : int, optional (default = 100)
+    max_iter_ot : int, optional (default = 500)
         Number of iterations to solve each of the
         two unbalanced optimal transport problems in each BCD iteration.
     tol_ot : float, optional (default = 1e-7)
@@ -1144,7 +1144,7 @@ def fused_unbalanced_gromov_wasserstein2(
         - If `divergence` = "kl", then Div is the Kullback-Leibler divergence.
 
         - If `divergence` = "l2", then Div is the half squared Euclidean norm.
-    unbalanced_solver : string, optional (default = "sinkhorn")
+    unbalanced_solver : string, optional (default = "mm")
         Solver for the unbalanced OT subroutine.
 
         - If `divergence` = "kl", then `unbalanced_solver` can be: "sinkhorn", "sinkhorn_log", "mm", "lbfgsb"
@@ -1165,7 +1165,7 @@ def fused_unbalanced_gromov_wasserstein2(
     tol : float, optional (default = 1e-7)
         Tolerance of BCD scheme. If the L1-norm between the current and previous
         sample couplings is under this threshold, then stop BCD scheme.
-    max_iter_ot : int, optional (default = 100)
+    max_iter_ot : int, optional (default = 500)
         Number of iterations to solve each of the
         two unbalanced optimal transport problems in each BCD iteration.
     tol_ot : float, optional (default = 1e-7)
