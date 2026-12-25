@@ -55,6 +55,7 @@
 - Fix docstring errors (wrong or duplicated parameters, typos) and fix the file patterns of the ruff hooks in `.pre-commit-config.yaml` (PR #888)
 - Fix `from ot import *`, `from ot.lp import *` and `from ot.unbalanced import *`, which raised an `AttributeError` because `__all__` listed names that the modules do not have (PR #955)
 - Fix `arange` in all backends silently ignoring the dtype of `type_as` (and the device in the NumPy, JAX, TensorFlow and CuPy backends), unlike `zeros`, `ones` and `full`. `roll_cols` in `ot.lp.solver_circle` no longer passes a plain Python `int` as `type_as` (PR #903, Issue #864)
+- Fix the gradients of `ot.coot.co_optimal_transport2` with respect to the sample and feature weights when `epsilon > 0`, which were the log of the Sinkhorn scalings instead of the gradients of the regularized cost (PR #973, Issue #972)
 
 ## 0.9.7.post1
 
