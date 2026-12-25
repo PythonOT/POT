@@ -503,6 +503,20 @@ def co_optimal_transport2(
     vx_samp, vy_samp = dict_log["duals_sample"]
     vx_feat, vy_feat = dict_log["duals_feature"]
 
+    # with entropic regularization, the solver returns the log of the scalings,
+    # and the reference measures of the KL terms also depend on the weights
+    if isinstance(epsilon, float) or isinstance(epsilon, int):
+        eps_samp, eps_feat = epsilon, epsilon
+    else:
+        eps_samp, eps_feat = epsilon[0], epsilon[1]
+
+    if eps_samp > 0:
+        vx_samp = eps_samp * (vx_samp - nx.log(wx_samp))
+        vy_samp = eps_samp * (vy_samp - nx.log(wy_samp))
+    if eps_feat > 0:
+        vx_feat = eps_feat * (vx_feat - nx.log(wx_feat))
+        vy_feat = eps_feat * (vy_feat - nx.log(wy_feat))
+
     gradX = (
         2 * X * (wx_samp[:, None] * wx_feat[None, :]) - 2 * pi_samp @ Y @ pi_feat.T
     )  # shape (nx_samp, nx_feat)

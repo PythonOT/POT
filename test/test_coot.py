@@ -6,6 +6,7 @@
 
 import numpy as np
 import ot
+from ot.backend import torch
 from ot.coot import co_optimal_transport as coot
 from ot.coot import co_optimal_transport2 as coot2
 import pytest
@@ -354,3 +355,45 @@ def test_coot_log(nx):
 
     list_coot_nx = log_nx["distances"]
     assert len(list_coot_nx) >= 1
+
+
+@pytest.mark.skipif(not torch, reason="torch not installed")
+@pytest.mark.parametrize("epsilon", [0, 0.2, (0.2, 1.0), (0, 0.5)])
+def test_coot2_weight_gradients(epsilon):
+    rng = np.random.RandomState(0)
+    X = torch.tensor(rng.rand(5, 4))
+    Y = torch.tensor(rng.rand(6, 3))
+    # non-uniform weights: wx_samp, wx_feat, wy_samp, wy_feat
+    weights = [rng.rand(n) + 0.3 for n in (5, 4, 6, 3)]
+    weights = [torch.tensor(w / w.sum()) for w in weights]
+
+    def loss(weights):
+        return coot2(
+            X,
+            Y,
+            *weights,
+            epsilon=epsilon,
+            nits_bcd=1000,
+            tol_bcd=1e-13,
+            early_stopping_tol=-1,
+            nits_ot=5000,
+            tol_sinkhorn=1e-13,
+            method_sinkhorn="sinkhorn_log",
+        )
+
+    weights_grad = [w.clone().requires_grad_() for w in weights]
+    loss(weights_grad).backward()
+
+    # central finite differences along directions that preserve the total mass
+    step = 1e-5
+    for k, w in enumerate(weights):
+        n = w.shape[0]
+        directions = torch.eye(n, dtype=w.dtype) - 1 / n
+        fd = []
+        for direction in directions:
+            plus, minus = list(weights), list(weights)
+            plus[k] = w + step * direction
+            minus[k] = w - step * direction
+            fd.append((loss(plus) - loss(minus)).item() / (2 * step))
+        grad = directions @ weights_grad[k].grad
+        np.testing.assert_allclose(grad.numpy(), fd, atol=1e-6)
