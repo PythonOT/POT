@@ -15,6 +15,12 @@ from ot.backend import torch, tf, get_backend
 from ot.lp._network_simplex import center_ot_dual
 
 
+@pytest.mark.parametrize("module", ["ot", "ot.lp", "ot.unbalanced"])
+def test_star_import(module):
+    # fails if __all__ contains a name that does not exist
+    exec(f"from {module} import *", {})
+
+
 def test_emd_dimension_and_mass_mismatch():
     # test emd and emd2 for dimension mismatch
     n_samples = 100
