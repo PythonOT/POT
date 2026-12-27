@@ -375,7 +375,9 @@ def lowrank_sinkhorn(
     alpha : int, optional. Default is 1e-10. (>0 and <1/r)
         Lower bound for the weight vector g.
     rescale_cost : bool, optional. Default is True
-        Rescale the low rank factorization of the sqeuclidean cost matrix
+        Rescale the low rank factorization of the sqeuclidean cost matrix. In
+        that case the problem is solved with `reg` relative to the rescaled cost,
+        but the returned values are computed with the original cost.
     init : str, optional. Default is 'random'.
         Initialization strategy for the low rank couplings. 'random', 'deterministic' or 'kmeans'
     reg_init : float, optional. Default is 1e-1. (>0)
@@ -442,7 +444,12 @@ def lowrank_sinkhorn(
         )
 
     # Low rank decomposition of the sqeuclidean cost matrix
-    M1, M2 = compute_lr_sqeuclidean_matrix(X_s, X_t, rescale_cost, nx)
+    M1, M2 = compute_lr_sqeuclidean_matrix(X_s, X_t, False, nx)
+    cost_scale = 1.0
+    if rescale_cost:
+        scale_1, scale_2 = nx.sqrt(nx.max(M1)), nx.sqrt(nx.max(M2))
+        M1, M2 = M1 / scale_1, M2 / scale_2
+        cost_scale = scale_1 * scale_2
 
     # Initialize the low rank matrices Q, R, g
     Q, R, g = _init_lr_sinkhorn(X_s, X_t, a, b, r, init, reg_init, seed_init, nx=nx)
@@ -503,10 +510,10 @@ def lowrank_sinkhorn(
     # Compute lazy plan (using LazyTensor class)
     lazy_plan = get_lowrank_lazytensor(Q, R, 1 / g)
 
-    # Compute value_linear (using trace formula)
+    # Compute value_linear (using trace formula) in the scale of the original cost
     A = nx.dot(M1.T, Q)
-    B = nx.dot(M2.T, R * diag_g)
-    value_linear = nx.sum(A * B)
+    B = nx.dot(M2.T, R * (1 / g)[None, :])
+    value_linear = cost_scale * nx.sum(A * B)
 
     # Compute value with entropy reg (see "Section 3.2" in the paper)
     reg_Q = nx.sum(Q * nx.log(Q + 1e-16))  # entropy for Q

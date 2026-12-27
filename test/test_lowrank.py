@@ -202,6 +202,30 @@ def test_lowrank_sinkhorn():
         ot.lowrank.lowrank_sinkhorn(X_s, X_t, a, b, reg=0.1, stopThr=0, numItermax=1)
 
 
+@pytest.mark.parametrize("reg", (0, 0.1))
+@pytest.mark.parametrize("shift", (0, 10))
+@pytest.mark.parametrize("rescale_cost", (True, False))
+def test_lowrank_sinkhorn_value_matches_plan(reg, shift, rescale_cost):
+    # values are computed with the returned plan and the original cost
+    rng = np.random.RandomState(0)
+    X_s = rng.randn(30, 2) + shift
+    X_t = rng.randn(40, 2) + shift + 1
+    M = ot.dist(X_s, X_t)
+
+    Q, R, g, log = ot.lowrank_sinkhorn(
+        X_s, X_t, reg=reg, rank=5, rescale_cost=rescale_cost, log=True
+    )
+    P = np.dot(Q / g, R.T)
+    np.testing.assert_allclose(log["value_linear"], np.sum(M * P), rtol=1e-6)
+
+    ent = sum(np.sum(x * np.log(x)) for x in (Q, R, g))
+    value = np.sum(M * P) + reg * ent
+    np.testing.assert_allclose(log["value"], value, rtol=1e-6)
+
+    res = ot.solve_sample(X_s, X_t, reg=reg, method="lowrank", rank=5)
+    np.testing.assert_allclose(res.value_linear, np.sum(M * res.plan), rtol=1e-6)
+
+
 @pytest.mark.parametrize(("init"), ("random", "deterministic", "kmeans"))
 def test_lowrank_sinkhorn_init(init):
     # test lowrank inits

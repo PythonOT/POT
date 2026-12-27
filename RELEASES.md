@@ -55,6 +55,7 @@
 - Fix docstring errors (wrong or duplicated parameters, typos) and fix the file patterns of the ruff hooks in `.pre-commit-config.yaml` (PR #888)
 - Fix `from ot import *`, `from ot.lp import *` and `from ot.unbalanced import *`, which raised an `AttributeError` because `__all__` listed names that the modules do not have (PR #955)
 - Fix `arange` in all backends silently ignoring the dtype of `type_as` (and the device in the NumPy, JAX, TensorFlow and CuPy backends), unlike `zeros`, `ones` and `full`. `roll_cols` in `ot.lp.solver_circle` no longer passes a plain Python `int` as `type_as` (PR #903, Issue #864)
+- Fix `ot.lowrank_sinkhorn` with `rescale_cost=True` (the default) and `ot.solve_sample(..., method="lowrank")` returning `value` and `value_linear` in the scale of the internally rescaled cost, so that they did not match the returned plan and changed when both samples were translated. They were also computed with the weights `g` of the previous iteration (PR #975)
 
 ## 0.9.7.post1
 
