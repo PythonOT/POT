@@ -116,7 +116,8 @@ def partial_gromov_wasserstein(
     verbose : bool, optional
         Print information along iterations
     **kwargs : dict
-        parameters can be directly passed to the emd solver
+        parameters can be directly passed to :func:`ot.optim.partial_cg`, e.g.
+        `numItermaxEmd` for the max number of iterations of the emd solver
 
 
     Returns
@@ -405,7 +406,8 @@ def partial_gromov_wasserstein2(
     verbose : bool, optional
         Print information along iterations
     **kwargs : dict
-        parameters can be directly passed to the emd solver
+        parameters can be directly passed to :func:`ot.optim.partial_cg`, e.g.
+        `numItermaxEmd` for the max number of iterations of the emd solver
 
 
     .. warning::
@@ -598,7 +600,8 @@ def partial_fused_gromov_wasserstein(
     verbose : bool, optional
         Print information along iterations
     **kwargs : dict
-        parameters can be directly passed to the emd solver
+        parameters can be directly passed to :func:`ot.optim.partial_cg`, e.g.
+        `numItermaxEmd` for the max number of iterations of the emd solver
 
 
     Returns
@@ -889,7 +892,8 @@ def partial_fused_gromov_wasserstein2(
     verbose : bool, optional
         Print information along iterations
     **kwargs : dict
-        parameters can be directly passed to the emd solver
+        parameters can be directly passed to :func:`ot.optim.partial_cg`, e.g.
+        `numItermaxEmd` for the max number of iterations of the emd solver
 
 
     .. warning::

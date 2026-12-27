@@ -683,7 +683,7 @@ def partial_cg(
     warn=True,
     verbose=False,
     log=False,
-    numItermaxEmd=100000,
+    numItermaxEmd=None,
     **kwargs,
 ):
     r"""
@@ -744,7 +744,8 @@ def partial_cg(
     log : bool, optional
         record log if True
     numItermaxEmd : int, optional
-        Max number of iterations for emd
+        Max number of iterations for emd. If None (default),
+        ``max(numItermax, 100000)`` is used.
     **kwargs : dict
              Parameters for linesearch
 
@@ -767,6 +768,9 @@ def partial_cg(
     n, m = a.shape[0], b.shape[0]
     n_extended, m_extended = a_extended.shape[0], b_extended.shape[0]
     nb_dummies = n_extended - n
+
+    if numItermaxEmd is None:
+        numItermaxEmd = max(numItermax, 100000)
 
     def lp_solver(a, b, Mi, **kwargs):
         # add dummy nodes to Mi

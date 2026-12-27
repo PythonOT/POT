@@ -55,7 +55,7 @@
 - Fix docstring errors (wrong or duplicated parameters, typos) and fix the file patterns of the ruff hooks in `.pre-commit-config.yaml` (PR #888)
 - Fix `from ot import *`, `from ot.lp import *` and `from ot.unbalanced import *`, which raised an `AttributeError` because `__all__` listed names that the modules do not have (PR #955)
 - Fix `arange` in all backends silently ignoring the dtype of `type_as` (and the device in the NumPy, JAX, TensorFlow and CuPy backends), unlike `zeros`, `ones` and `full`. `roll_cols` in `ot.lp.solver_circle` no longer passes a plain Python `int` as `type_as` (PR #903, Issue #864)
-- Fix `ot.gromov.partial_gromov_wasserstein` and `ot.gromov.partial_fused_gromov_wasserstein` (also used by `ot.solve_gromov` with `unbalanced_type="partial"`) transporting more mass than `m`: the cost between the dummy points was computed from the linear cost, which is 0 for partial GW, instead of the gradient. The iterations of the inner `emd` are no longer bounded by `numItermax` but by a separate `numItermaxEmd`, as in `ot.optim.cg` (PR #XXX)
+- Fix `ot.gromov.partial_gromov_wasserstein` and `ot.gromov.partial_fused_gromov_wasserstein` (also used by `ot.solve_gromov` with `unbalanced_type="partial"`) transporting more mass than `m`: the cost between the dummy points was computed from the linear cost, which is 0 for partial GW, instead of the gradient. The iterations of the inner `emd` are no longer limited to `numItermax` but to a separate `numItermaxEmd` (PR #XXX)
 
 ## 0.9.7.post1
 
