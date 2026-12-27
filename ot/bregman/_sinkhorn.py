@@ -1152,8 +1152,8 @@ def sinkhorn_stabilized(
     ----------
     a : array-like, shape (dim_a,)
         samples weights in the source domain
-    b : array-like, shape (dim_b,)
-        samples in the target domain
+    b : array-like, shape (dim_b,) or (dim_b, n_hists)
+        Target weights, one histogram per column for multiple targets.
     M : array-like, shape (dim_a, dim_b)
         loss matrix
     reg : float
@@ -1161,8 +1161,9 @@ def sinkhorn_stabilized(
     tau : float
         threshold for max value in :math:`\mathbf{u}` or :math:`\mathbf{v}`
         for log scaling
-    warmstart : table of vectors
-        if given then starting values for alpha and beta log scalings
+    warmstart : tuple of arrays, optional
+        Initial potentials (alpha, beta). For multiple targets, the returned
+        log["warmstart"] contains one column per target in each array.
     numItermax : int, optional
         Max number of iterations
     stopThr : float, optional
@@ -1247,7 +1248,18 @@ def sinkhorn_stabilized(
     else:
         alpha, beta = warmstart
 
-    if n_hists:
+    if n_hists and alpha.shape == (dim_a, n_hists) and beta.shape == (dim_b, n_hists):
+        # Keep a shared kernel and put each target's residual potential in its scaling.
+        def split_potential(potential):
+            offset = nx.max(potential, axis=1)
+            offset = nx.where(
+                nx.isinf(offset), nx.zeros(len(offset), type_as=M), offset
+            )
+            return offset, nx.exp((potential - offset[:, None]) / reg)
+
+        alpha, u = split_potential(alpha)
+        beta, v = split_potential(beta)
+    elif n_hists:
         u = nx.ones((dim_a, n_hists), type_as=M) / dim_a
         v = nx.ones((dim_b, n_hists), type_as=M) / dim_b
     else:
