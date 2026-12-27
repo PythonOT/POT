@@ -108,6 +108,24 @@ def test_backend_proximal_bregman_log_plan_batch(nx, reg, inner_iter):
             np.testing.assert_allclose(res_i.plan, plan[i], atol=tol * 10)
 
 
+@pytest.mark.parametrize("reg", [None, 1e-3])
+def test_proximal_batch_feasible_first_iterate(nx, reg):
+    # Both marginals are exact after one projection, even for the closer pair.
+    X = nx.from_numpy(np.array([[[0.0], [1.0]], [[0.0], [0.02]]]))
+    M = dist_batch(X, X)
+    result = solve_batch(M, reg=reg, method="proximal")
+    for cost, plan in zip(nx.to_numpy(M), nx.to_numpy(result.plan)):
+        expected = solve(cost, reg=reg, reg_type="entropy")
+        np.testing.assert_allclose(plan, expected.plan, atol=1e-5)
+
+
+def test_proximal_batch_stationary_plan(nx):
+    M = nx.from_numpy(np.array([[[0.0, 1.0], [1.0, 0.0]]]))
+    result = solve_batch(M)
+    np.testing.assert_allclose(nx.to_numpy(result.plan[0]), np.eye(2) / 2)
+    assert result.log["n_iter"] <= 1
+
+
 def test_bregman_batch():
     batchsize = 4
     d = 2
