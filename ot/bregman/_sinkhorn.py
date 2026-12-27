@@ -620,7 +620,13 @@ def sinkhorn_knopp(
 
     K = nx.exp(M / (-reg))
 
-    Kp = (1 / a).reshape(-1, 1) * K
+    if nx.any(a == 0):
+        # Avoid inf * 0 in Kp @ v when both histograms have empty bins.
+        Kp = K
+        numerator = a[:, None] if n_hists else a
+    else:
+        Kp = (1 / a).reshape(-1, 1) * K
+        numerator = 1.0
 
     err = 1
     for ii in range(numItermax):
@@ -628,7 +634,7 @@ def sinkhorn_knopp(
         vprev = v
         KtransposeU = nx.dot(K.T, u)
         v = b / KtransposeU
-        u = 1.0 / nx.dot(Kp, v)
+        u = numerator / nx.dot(Kp, v)
 
         if (
             nx.any(KtransposeU == 0)

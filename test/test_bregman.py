@@ -160,6 +160,27 @@ def test_sinkhorn_multi_b(method, verbose, warn):
     np.testing.assert_allclose(loss0, loss, atol=1e-4)  # cf convergence sinkhorn
 
 
+def test_sinkhorn_empty_bins(nx):
+    a = np.array([0.4, 0.0, 0.6])
+    b = np.array([0.0, 0.2, 0.3, 0.5])
+    M = np.subtract.outer(np.arange(3.0), np.arange(4.0)) ** 2
+    targets = np.column_stack((b, b[::-1]))
+    expected = [
+        ot.sinkhorn2(a[a > 0], t[t > 0], M[a > 0][:, t > 0], 2.0) for t in targets.T
+    ]
+
+    a_nx, b_nx, M_nx, targets_nx = nx.from_numpy(a, b, M, targets)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", RuntimeWarning)
+        warnings.simplefilter("error", UserWarning)
+        plan = nx.to_numpy(ot.sinkhorn(a_nx, b_nx, M_nx, 2.0))
+        costs = nx.to_numpy(ot.sinkhorn2(a_nx, targets_nx, M_nx, 2.0))
+
+    np.testing.assert_allclose(plan.sum(axis=1), a, atol=1e-8)
+    np.testing.assert_allclose(plan.sum(axis=0), b, atol=1e-8)
+    np.testing.assert_allclose(costs, expected, atol=1e-8)
+
+
 def test_sinkhorn_backends(nx):
     n_samples = 100
     n_features = 2
