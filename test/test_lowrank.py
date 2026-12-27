@@ -204,15 +204,16 @@ def test_lowrank_sinkhorn():
 
 @pytest.mark.parametrize("reg", (0, 0.1))
 @pytest.mark.parametrize("shift", (0, 10))
-def test_lowrank_sinkhorn_value_rescale_cost(reg, shift):
-    # values are computed with the original cost when the cost is rescaled
+@pytest.mark.parametrize("rescale_cost", (True, False))
+def test_lowrank_sinkhorn_value_matches_plan(reg, shift, rescale_cost):
+    # values are computed with the returned plan and the original cost
     rng = np.random.RandomState(0)
     X_s = rng.randn(30, 2) + shift
     X_t = rng.randn(40, 2) + shift + 1
     M = ot.dist(X_s, X_t)
 
     Q, R, g, log = ot.lowrank_sinkhorn(
-        X_s, X_t, reg=reg, rank=5, rescale_cost=True, log=True
+        X_s, X_t, reg=reg, rank=5, rescale_cost=rescale_cost, log=True
     )
     P = np.dot(Q / g, R.T)
     np.testing.assert_allclose(log["value_linear"], np.sum(M * P), rtol=1e-6)
