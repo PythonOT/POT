@@ -617,6 +617,63 @@ def test_gaussian_gromov_wasserstein_distance(nx, d_target):
     np.testing.assert_allclose(nx.to_numpy(Ge), nx.to_numpy(Ge0), rtol=1e-2, atol=1e-2)
 
 
+def test_empirical_ggw_skewness_symmetric(nx):
+    # Neither principal direction has a preferred sign. Both must be retained.
+    xs = np.array([[-2.0, -1.0], [-2.0, 1.0], [2.0, -1.0], [2.0, 1.0]])
+    xt = 2 * xs + np.array([4.0, 5.0])
+    xsb, xtb = nx.from_numpy(xs, xt)
+    A, b = ot.gaussian.empirical_gaussian_gromov_wasserstein_mapping(
+        xsb, xtb, sign_eigs="skewness"
+    )
+    mapped = xs @ nx.to_numpy(A) + nx.to_numpy(b)
+    np.testing.assert_allclose(mapped.mean(axis=0), xt.mean(axis=0))
+    np.testing.assert_allclose(np.cov(mapped.T), np.cov(xt.T), atol=1e-10)
+
+
+def test_empirical_ggw_skewness_one_symmetric(nx):
+    # Even if rescaling by 3 leaves a rounding residual, the symmetric
+    # source has no preferred orientation relative to the skewed target.
+    xs = np.array([[-1.0], [3.0], [-3.0], [1.0]])
+    xt = np.array([[1.0], [1.0], [1.0], [-3.0]])
+    xsb, xtb = nx.from_numpy(xs, xt)
+    A, _ = ot.gaussian.empirical_gaussian_gromov_wasserstein_mapping(
+        xsb, xtb, sign_eigs="skewness"
+    )
+    np.testing.assert_allclose(nx.to_numpy(A), [[np.sqrt(3 / 5)]])
+
+
+def test_empirical_ggw_skewness_zero_weight(nx):
+    # A distant sample with zero mass must not set the scale for the others.
+    xs = np.array([[-1.0], [-1.0], [-1.0], [3.0], [1e20]], dtype=np.float32)
+    ws = np.array([[0.25], [0.25], [0.25], [0.25], [0.0]], dtype=np.float32)
+    xsb, xtb, wsb = nx.from_numpy(xs, -xs[:4], ws)
+    A, _ = ot.gaussian.empirical_gaussian_gromov_wasserstein_mapping(
+        xsb, xtb, ws=wsb, sign_eigs="skewness"
+    )
+    np.testing.assert_allclose(nx.to_numpy(A), [[-1.0]], rtol=1e-6)
+
+
+@pytest.mark.parametrize("scale", [1e-108, 1e108])
+def test_empirical_ggw_skewness_scale(nx, scale):
+    # Reflecting the samples flips the skewness at any scale.
+    xs = scale * np.array([[-1.0], [-1.0], [-1.0], [3.0]])
+    xsb, xtb = nx.from_numpy(xs, -2 * xs)
+    with np.errstate(over="raise"):
+        A, _ = ot.gaussian.empirical_gaussian_gromov_wasserstein_mapping(
+            xsb, xtb, sign_eigs="skewness"
+        )
+    np.testing.assert_allclose(nx.to_numpy(A), [[-2.0]])
+
+
+def test_empirical_ggw_explicit_signs(nx):
+    xs = np.array([[-2.0, -1.0], [-2.0, 1.0], [2.0, -1.0], [2.0, 1.0]])
+    xsb, signs = nx.from_numpy(xs, np.array([1.0, -1.0]))
+    A, _ = ot.gaussian.empirical_gaussian_gromov_wasserstein_mapping(
+        xsb, xsb, sign_eigs=signs
+    )
+    np.testing.assert_allclose(nx.to_numpy(A), np.diag([1.0, -1.0]))
+
+
 @pytest.mark.parametrize("d_target", [1, 2, 3, 10])
 def test_gaussian_gromov_wasserstein_mapping(nx, d_target):
     ns = 400

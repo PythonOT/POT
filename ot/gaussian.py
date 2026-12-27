@@ -1604,8 +1604,9 @@ def empirical_gaussian_gromov_wasserstein_mapping(
         weights for the target samples
     sign_eigs : array-like (min(ds,dt),) or string, optional
         sign of the eigenvalues of the mapping matrix, by default all signs will
-        be positive. If 'skewness' is provided, the sign of the eigenvalues is
-        selected as the product of the sign of the skewness of the projected data.
+        be positive. With 'skewness', a direction is reflected when the
+        projected source and target have opposite skewness. If either third
+        central moment evaluates to zero, the default positive sign is used.
     log : bool, optional
         record log if True
 
@@ -1661,11 +1662,26 @@ def empirical_gaussian_gromov_wasserstein_mapping(
     # select the sign of the eigenvalues
     if sign_eigs is None:
         sign_eigs = nx.ones(min(m, n), type_as=mu_s)
-    elif sign_eigs == "skewness":
+    elif isinstance(sign_eigs, str) and sign_eigs == "skewness":
         size = min(m, n)
-        skew_s = nx.sum((nx.dot(xs, U_s[:, :size])) ** 3 * ws, axis=0)
-        skew_t = nx.sum((nx.dot(xt, U_t[:, :size])) ** 3 * wt, axis=0)
-        sign_eigs = nx.sign(skew_t * skew_s)
+        ones = nx.ones(size, type_as=mu_s)
+
+        def skewness_sign(x, U, w):
+            projected = nx.dot(x, U[:, :size])
+            projected = nx.where(w == 0, 0.0, projected)
+            # Scale by a power of two so symmetric projections still cancel.
+            # Use the cube root of the largest weighted cubic term without
+            # forming the cube, which can overflow even for finite covariance.
+            scale = nx.max(nx.abs(projected) * nx.power(w, 1.0 / 3), axis=0)
+            scale = nx.where(scale > 0, scale, ones)
+            exponent = nx.floor(nx.log(scale) / nx.log(2 * ones))
+            z = projected / nx.power(2 * ones, exponent)
+            return nx.sign(nx.sum(z * w * z * z, axis=0))
+
+        signs = skewness_sign(xs, U_s, ws) * skewness_sign(xt, U_t, wt)
+        # Zero skewness gives no orientation preference. A zero sign would
+        # collapse the entire direction instead of preserving its variance.
+        sign_eigs = nx.where(signs < 0, -ones, ones)
 
     if m >= n:
         A = nx.concatenate(
