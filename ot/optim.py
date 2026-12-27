@@ -683,6 +683,7 @@ def partial_cg(
     warn=True,
     verbose=False,
     log=False,
+    numItermaxEmd=None,
     **kwargs,
 ):
     r"""
@@ -742,6 +743,9 @@ def partial_cg(
         Print information along iterations
     log : bool, optional
         record log if True
+    numItermaxEmd : int, optional
+        Max number of iterations for emd. If None (default),
+        ``max(numItermax, 100000)`` is used.
     **kwargs : dict
              Parameters for linesearch
 
@@ -765,14 +769,20 @@ def partial_cg(
     n_extended, m_extended = a_extended.shape[0], b_extended.shape[0]
     nb_dummies = n_extended - n
 
+    if numItermaxEmd is None:
+        numItermaxEmd = max(numItermax, 100000)
+
     def lp_solver(a, b, Mi, **kwargs):
         # add dummy nodes to Mi
         Mi_extended = np.zeros((n_extended, m_extended), dtype=Mi.dtype)
         Mi_extended[:n, :m] = Mi
-        Mi_extended[-nb_dummies:, -nb_dummies:] = np.max(M) * 1e2
+        # the cost between dummy nodes has to dominate Mi, otherwise they exchange
+        # mass and Gc transports more than the prescribed amount
+        max_Mi = np.max(np.abs(Mi))
+        Mi_extended[-nb_dummies:, -nb_dummies:] = max_Mi * 1e2 if max_Mi > 0 else 1.0
 
         G_extended, log_ = emd(
-            a_extended, b_extended, Mi_extended, numItermax, log=True
+            a_extended, b_extended, Mi_extended, numItermaxEmd, log=True
         )
         Gc = G_extended[:n, :m]
 
