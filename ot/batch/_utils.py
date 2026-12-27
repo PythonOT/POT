@@ -354,8 +354,8 @@ def proximal_bregman_log_plan_batch(
     inner_reg : float, optional
         Regularization parameter for the Bregman divergence. Default is 1e-3.
     tol : float, optional
-        Tolerance for convergence. The solver stops when the maximum change in
-        the dual variables is below this value.
+        Tolerance for the source marginal error (L2) and the Hellinger distance
+        between successive transport plans for each problem in the batch.
     grad : str, optional
         Gradient computation mode: 'detach', 'autodiff', or 'last_step'.
 
@@ -413,19 +413,23 @@ def proximal_bregman_log_plan_batch(
 
     log_T = nx.zeros(C.shape, type_as=C)
     for n_iters in range(max_iter):
+        prev_log_T = log_T
         K_proj = -(C - inner_reg * log_T) / (reg + inner_reg)
         for _ in range(inner_iter):
             u = loga - nx.logsumexp(K_proj + v[:, None, :], axis=2)
             v = logb - nx.logsumexp(K_proj + u[:, :, None], axis=1)
         log_T = K_proj + u[:, :, None] + v[:, None, :]
 
-        # Check convergence once every 10 iterations
-        if n_iters % 10 == 0:
+        # A feasible plan can still change between proximal steps.
+        if n_iters > 0 and (n_iters == 1 or n_iters % 10 == 0):
             T = nx.exp(log_T)
             marginal = nx.sum(T, axis=2)
             err = nx.max(norm_batch(marginal - a))
             if err < tol:
-                break
+                diff = nx.sqrt(T) - nx.sqrt(nx.exp(prev_log_T))
+                change = nx.sqrt(0.5 * nx.sum(diff**2, axis=(1, 2)))
+                if nx.max(change) < tol:
+                    break
 
     if grad == "last_step":
         K_proj = -(C_ - inner_reg * log_T) / (reg + inner_reg)
