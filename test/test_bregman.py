@@ -479,6 +479,15 @@ def test_sinkhorn2_variants_multi_b(nx):
     np.testing.assert_allclose(G0, Gs, atol=1e-05)
 
 
+def test_sinkhorn2_log_single_column(nx):
+    a, M = nx.from_numpy(np.array([0.5, 0.5]), np.array([[0.0, 1.0], [1.0, 0.0]]))
+
+    loss = ot.sinkhorn2(a, a[:, None], M, 1.0, method="sinkhorn_log")
+
+    assert loss.shape == (1,)
+    np.testing.assert_allclose(nx.to_numpy(loss), [1.0 / (1.0 + np.e)])
+
+
 def test_sinkhorn_variants_log():
     # test sinkhorn
     n = 50
