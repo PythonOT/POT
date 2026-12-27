@@ -1447,6 +1447,41 @@ def test_convolutional_barycenter_non_square(nx):
     np.testing.assert_allclose(b, b_np)
 
 
+@pytest.mark.parametrize("n_hists", [1, 2])
+def test_sinkhorn_stabilized_batch_warmstart(nx, n_hists):
+    a, b, M = nx.from_numpy(
+        np.array([0.4, 0.6]),
+        np.array([[0.2, 0.6], [0.3, 0.3], [0.5, 0.1]])[:, :n_hists],
+        np.array([[0.0, 1.0, 2.0], [2.0, 1.0, 0.0]]),
+    )
+    opts = dict(method="sinkhorn_stabilized", stopThr=1e-12)
+    expected = nx.stack(
+        [ot.sinkhorn2(a, b[:, k], M, 0.5, **opts) for k in range(n_hists)]
+    )
+    costs, info = ot.sinkhorn2(a, b, M, 0.5, log=True, **opts)
+    np.testing.assert_allclose(nx.to_numpy(costs), nx.to_numpy(expected))
+
+    for _ in range(2):
+        costs, info = ot.sinkhorn2(
+            a, b, M, 0.5, warmstart=info["warmstart"], numItermax=1, log=True, **opts
+        )
+        assert info["alpha"].shape == (len(a), n_hists)
+        assert info["beta"].shape == b.shape
+        np.testing.assert_allclose(nx.to_numpy(costs), nx.to_numpy(expected))
+
+
+def test_sinkhorn_stabilized_sparse_batch_warmstart():
+    a = np.array([0.4, 0.6])
+    b = np.array([[0.2, 0.6], [0.0, 0.0], [0.8, 0.4]])
+    M = np.array([[0.0, 1.0, 2.0], [2.0, 1.0, 0.0]])
+    with np.errstate(divide="ignore"):
+        costs, info = ot.bregman.sinkhorn_stabilized(a, b, M, 0.5, log=True)
+        warm = ot.bregman.sinkhorn_stabilized(a, b, M, 0.5, warmstart=info["warmstart"])
+    np.testing.assert_allclose(warm, costs)
+    with pytest.raises(ValueError):
+        ot.bregman.sinkhorn_stabilized(a, b[:, :1], M, 0.5, warmstart=info["warmstart"])
+
+
 def test_sinkhorn_warmstart():
     m, n = 10, 20
     a = ot.unif(m)
