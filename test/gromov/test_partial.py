@@ -194,6 +194,45 @@ def test_partial_gromov_wasserstein(nx):
     assert nx.to_numpy(res0b).dtype == C1_int.dtype
 
 
+@pytest.mark.parametrize("m", [0.3, 0.5])
+def test_partial_gromov_wasserstein_transported_mass(m):
+    # C1 is a subgraph of C2, so the gradient vanishes on the optimal support
+    n1, n2 = 10, 15
+    for seed in range(10):
+        rng = np.random.RandomState(seed)
+        x = rng.randn(n2, 2)
+        C2 = ot.dist(x, metric="euclidean")
+        C1 = C2[:n1, :n1]
+        T = ot.gromov.partial_gromov_wasserstein(C1, C2, m=m)
+
+        np.testing.assert_allclose(T.sum(), m, atol=1e-10)
+        assert np.all(T.sum(1) <= 1 / n1 + 1e-10)
+        assert np.all(T.sum(0) <= 1 / n2 + 1e-10)
+
+
+def test_partial_fused_gromov_wasserstein_transported_mass_negative_cost():
+    rng = np.random.RandomState(0)
+    C1 = ot.dist(rng.randn(8, 2))
+    C2 = ot.dist(rng.randn(12, 2))
+    M = -10 * rng.rand(8, 12)
+    T = ot.gromov.partial_fused_gromov_wasserstein(M, C1, C2, m=0.5, alpha=0.1)
+
+    np.testing.assert_allclose(T.sum(), 0.5, atol=1e-10)
+
+
+def test_partial_gromov_wasserstein_emd_iterations():
+    # numItermax bounds the conditional gradient iterations, not those of emd
+    n = 50
+    rng = np.random.RandomState(0)
+    C1 = ot.dist(rng.randn(n, 2))
+    C2 = ot.dist(rng.randn(n, 2))
+    T = ot.gromov.partial_gromov_wasserstein(C1, C2, m=0.6, numItermax=100)
+    np.testing.assert_allclose(T.sum(), 0.6, atol=1e-10)
+
+    with pytest.raises(ValueError):
+        ot.gromov.partial_gromov_wasserstein(C1, C2, m=0.6, numItermaxEmd=10)
+
+
 def test_partial_partial_gromov_linesearch(nx):
     rng = np.random.RandomState(42)
     n_samples = 20  # nb samples
