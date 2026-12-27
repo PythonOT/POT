@@ -1067,8 +1067,9 @@ class LinearGWTransport(LinearTransport):
     ----------
     sign_eigs : array-like (n_features), str, optional
         sign of the eigenvalues of the mapping matrix, by default all signs will
-        be positive. If 'skewness' is provided, the sign of the eigenvalues is
-        selected as the product of the sign of the skewness of the projected data.
+        be positive. With 'skewness', a direction is reflected when the
+        projected source and target have opposite skewness. If either third
+        central moment evaluates to zero, the default positive sign is used.
     log : bool, optional
         record log if True
 
