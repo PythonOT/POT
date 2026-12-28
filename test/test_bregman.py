@@ -160,6 +160,118 @@ def test_sinkhorn_multi_b(method, verbose, warn):
     np.testing.assert_allclose(loss0, loss, atol=1e-4)  # cf convergence sinkhorn
 
 
+@pytest.skip_backend("tf")
+@pytest.skip_backend("jax")
+def test_sinkhorn_stabilized_multi_b_small_reg(nx):
+    n = 15
+    rng = np.random.RandomState(0)
+    x = rng.randn(n, 2)
+    M = ot.dist(x, x)
+    a = ot.utils.unif(n)
+    b = rng.rand(n, 3)
+    b = b / b.sum(axis=0, keepdims=True)
+
+    a_nx, b_nx, M_nx = nx.from_numpy(a, b, M)
+
+    for reg in (0.02, 0.01):
+        ref = nx.to_numpy(
+            ot.sinkhorn2(
+                a_nx,
+                b_nx,
+                M_nx,
+                reg,
+                method="sinkhorn_log",
+                stopThr=1e-10,
+                numItermax=5000,
+                warn=False,
+            )
+        )
+        got = nx.to_numpy(
+            ot.sinkhorn2(
+                a_nx,
+                b_nx,
+                M_nx,
+                reg,
+                method="sinkhorn_stabilized",
+                tau=1e2,
+                stopThr=1e-10,
+                numItermax=5000,
+                warn=False,
+            )
+        )
+        np.testing.assert_allclose(got, ref, atol=1e-9)
+
+
+@pytest.skip_backend("tf")
+@pytest.skip_backend("jax")
+def test_sinkhorn_stabilized_multi_b_log_warmstart(nx):
+    n = 15
+    rng = np.random.RandomState(0)
+    x = rng.randn(n, 2)
+    M = ot.dist(x, x)
+    a = ot.utils.unif(n)
+    b = rng.rand(n, 3)
+    b = b / b.sum(axis=0, keepdims=True)
+
+    a_nx, b_nx, M_nx = nx.from_numpy(a, b, M)
+
+    costs, log = ot.sinkhorn2(
+        a_nx,
+        b_nx,
+        M_nx,
+        0.01,
+        method="sinkhorn_stabilized",
+        tau=1e2,
+        stopThr=1e-10,
+        numItermax=5000,
+        log=True,
+        warn=False,
+    )
+    costs = nx.to_numpy(costs)
+
+    for key in ("logu", "logv", "alpha", "beta"):
+        assert log[key].shape == (n, 3)
+    assert len(log["warmstart"]) == 2
+    assert log["warmstart"][0].shape == (n, 3)
+    assert log["warmstart"][1].shape == (n, 3)
+    assert len(log["err"]) > 0
+    assert isinstance(log["n_iter"], int)
+
+    # Two-dimensional warmstart from the previous log.
+    costs_ws2 = nx.to_numpy(
+        ot.sinkhorn2(
+            a_nx,
+            b_nx,
+            M_nx,
+            0.01,
+            method="sinkhorn_stabilized",
+            tau=1e2,
+            stopThr=1e-10,
+            numItermax=5000,
+            warmstart=log["warmstart"],
+            warn=False,
+        )
+    )
+    np.testing.assert_allclose(costs_ws2, costs, atol=1e-4)
+
+    # One-dimensional warmstart shared by all target histograms.
+    costs_ws1 = nx.to_numpy(
+        ot.sinkhorn2(
+            a_nx,
+            b_nx,
+            M_nx,
+            0.01,
+            method="sinkhorn_stabilized",
+            tau=1e2,
+            stopThr=1e-10,
+            numItermax=5000,
+            warmstart=(log["warmstart"][0][:, 0], log["warmstart"][1][:, 0]),
+            warn=False,
+        )
+    )
+    np.testing.assert_allclose(costs_ws1, costs, atol=1e-3)
+
+
 def test_sinkhorn_backends(nx):
     n_samples = 100
     n_features = 2

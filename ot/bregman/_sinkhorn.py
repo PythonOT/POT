@@ -1161,8 +1161,10 @@ def sinkhorn_stabilized(
     tau : float
         threshold for max value in :math:`\mathbf{u}` or :math:`\mathbf{v}`
         for log scaling
-    warmstart : table of vectors
-        if given then starting values for alpha and beta log scalings
+    warmstart : tuple of vectors or arrays
+        if given then starting values for alpha and beta log scalings. For
+        multiple target histograms, each element can be a vector shared by all
+        targets or an array with one column per target histogram.
     numItermax : int, optional
         Max number of iterations
     stopThr : float, optional
@@ -1229,9 +1231,88 @@ def sinkhorn_stabilized(
     # test if multiple target
     if len(b.shape) > 1:
         n_hists = b.shape[1]
-        a = a[:, None]
     else:
         n_hists = 0
+
+    # solve each target histogram independently: distinct histograms can have
+    # distinct optimal dual potentials that cannot be represented by a single
+    # shared pair of scaling vectors
+    if n_hists:
+        lst_loss = []
+        lst_logu = []
+        lst_logv = []
+        lst_alpha = []
+        lst_beta = []
+        lst_err = []
+        n_iter = 0
+
+        for k in range(n_hists):
+            if warmstart is not None:
+                alpha_k, beta_k = warmstart[0], warmstart[1]
+                if alpha_k.ndim > 1:
+                    alpha_k = alpha_k[:, k]
+                if beta_k.ndim > 1:
+                    beta_k = beta_k[:, k]
+                warmstart_k = (alpha_k, beta_k)
+            else:
+                warmstart_k = None
+
+            res = sinkhorn_stabilized(
+                a,
+                b[:, k],
+                M,
+                reg,
+                numItermax=numItermax,
+                tau=tau,
+                stopThr=stopThr,
+                warmstart=warmstart_k,
+                verbose=verbose,
+                print_period=print_period,
+                log=log,
+                warn=warn,
+                **kwargs,
+            )
+
+            if log:
+                lst_loss.append(nx.sum(M * res[0]))
+                lst_logu.append(res[1]["logu"])
+                lst_logv.append(res[1]["logv"])
+                lst_alpha.append(res[1]["alpha"])
+                lst_beta.append(res[1]["beta"])
+                lst_err.append(res[1]["err"])
+                n_iter = max(n_iter, res[1]["n_iter"])
+            else:
+                lst_loss.append(nx.sum(M * res))
+
+        res = nx.stack(lst_loss)
+        if log:
+            err = []
+            if lst_err:
+                max_len = max(len(e_k) for e_k in lst_err)
+                for i in range(max_len):
+                    err.append(
+                        nx.max(
+                            nx.stack(
+                                [
+                                    e_k[min(i, len(e_k) - 1)]
+                                    for e_k in lst_err
+                                    if len(e_k) > 0
+                                ]
+                            )
+                        )
+                    )
+            log = {
+                "err": err,
+                "n_iter": n_iter,
+                "logu": nx.stack(lst_logu, 1),
+                "logv": nx.stack(lst_logv, 1),
+                "alpha": nx.stack(lst_alpha, 1),
+                "beta": nx.stack(lst_beta, 1),
+            }
+            log["warmstart"] = (log["alpha"], log["beta"])
+            return res, log
+        else:
+            return res
 
     # init data
     dim_a = len(a)
@@ -1247,13 +1328,9 @@ def sinkhorn_stabilized(
     else:
         alpha, beta = warmstart
 
-    if n_hists:
-        u = nx.ones((dim_a, n_hists), type_as=M) / dim_a
-        v = nx.ones((dim_b, n_hists), type_as=M) / dim_b
-    else:
-        u, v = nx.ones(dim_a, type_as=M), nx.ones(dim_b, type_as=M)
-        u /= dim_a
-        v /= dim_b
+    u, v = nx.ones(dim_a, type_as=M), nx.ones(dim_b, type_as=M)
+    u /= dim_a
+    v /= dim_b
 
     def get_K(alpha, beta):
         """log space computation"""
@@ -1280,33 +1357,16 @@ def sinkhorn_stabilized(
 
         # remove numerical problems and store them in K
         if nx.max(nx.abs(u)) > tau or nx.max(nx.abs(v)) > tau:
-            if n_hists:
-                alpha, beta = (
-                    alpha + reg * nx.max(nx.log(u), 1),
-                    beta + reg * nx.max(nx.log(v)),
-                )
-            else:
-                alpha, beta = alpha + reg * nx.log(u), beta + reg * nx.log(v)
-                if n_hists:
-                    u = nx.ones((dim_a, n_hists), type_as=M) / dim_a
-                    v = nx.ones((dim_b, n_hists), type_as=M) / dim_b
-                else:
-                    u = nx.ones(dim_a, type_as=M) / dim_a
-                    v = nx.ones(dim_b, type_as=M) / dim_b
+            alpha, beta = alpha + reg * nx.log(u), beta + reg * nx.log(v)
+            u = nx.ones(dim_a, type_as=M) / dim_a
+            v = nx.ones(dim_b, type_as=M) / dim_b
             K = get_K(alpha, beta)
 
         if ii % print_period == 0:
             # we can speed up the process by checking for the error only all
             # the 10th iterations
-            if n_hists:
-                err_u = nx.max(nx.abs(u - uprev))
-                err_u /= max(nx.max(nx.abs(u)), nx.max(nx.abs(uprev)), 1.0)
-                err_v = nx.max(nx.abs(v - vprev))
-                err_v /= max(nx.max(nx.abs(v)), nx.max(nx.abs(vprev)), 1.0)
-                err = 0.5 * (err_u + err_v)
-            else:
-                transp = get_Gamma(alpha, beta, u, v)
-                err = nx.norm(nx.sum(transp, axis=0) - b)
+            transp = get_Gamma(alpha, beta, u, v)
+            err = nx.norm(nx.sum(transp, axis=0) - b)
             if log:
                 log["err"].append(err)
 
@@ -1333,9 +1393,6 @@ def sinkhorn_stabilized(
                 "or the regularization parameter `reg`."
             )
     if log:
-        if n_hists:
-            alpha = alpha[:, None]
-            beta = beta[:, None]
         logu = alpha / reg + nx.log(u)
         logv = beta / reg + nx.log(v)
         log["n_iter"] = ii
@@ -1344,28 +1401,9 @@ def sinkhorn_stabilized(
         log["alpha"] = alpha + reg * nx.log(u)
         log["beta"] = beta + reg * nx.log(v)
         log["warmstart"] = (log["alpha"], log["beta"])
-        if n_hists:
-            res = nx.stack(
-                [
-                    nx.sum(get_Gamma(alpha, beta, u[:, i], v[:, i]) * M)
-                    for i in range(n_hists)
-                ]
-            )
-            return res, log
-
-        else:
-            return get_Gamma(alpha, beta, u, v), log
+        return get_Gamma(alpha, beta, u, v), log
     else:
-        if n_hists:
-            res = nx.stack(
-                [
-                    nx.sum(get_Gamma(alpha, beta, u[:, i], v[:, i]) * M)
-                    for i in range(n_hists)
-                ]
-            )
-            return res
-        else:
-            return get_Gamma(alpha, beta, u, v)
+        return get_Gamma(alpha, beta, u, v)
 
 
 def sinkhorn_epsilon_scaling(
