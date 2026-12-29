@@ -623,7 +623,7 @@ def sinkhorn_knopp(
     if nx.any(a == 0):
         # Avoid inf * 0 in Kp @ v when both histograms have empty bins.
         Kp = K
-        numerator = a[:, None] if n_hists else a
+        numerator = a.reshape(-1, 1) if n_hists else a.reshape(-1)
     else:
         Kp = (1 / a).reshape(-1, 1) * K
         numerator = 1.0
@@ -1494,7 +1494,12 @@ def sinkhorn_epsilon_scaling(
         b = nx.ones((M.shape[1],), type_as=M) / M.shape[1]
 
     active_a, active_b = a != 0, b != 0
-    restrict_support = len(b.shape) == 1 and (nx.any(~active_a) or nx.any(~active_b))
+    # Keep the original solver path when both histograms are entirely zero.
+    restrict_support = (
+        len(b.shape) == 1
+        and (nx.any(~active_a) or nx.any(~active_b))
+        and (nx.any(active_a) or nx.any(active_b))
+    )
     if restrict_support:
         # An empty bin's -inf potential would zero its kernel row or column
         # on the next epsilon step, causing a 0/0 scaling update.

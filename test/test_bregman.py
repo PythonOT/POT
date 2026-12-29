@@ -189,6 +189,32 @@ def test_sinkhorn_empty_bins(nx):
     np.testing.assert_allclose((plans * M[:, :, None]).sum(axis=(0, 1)), costs)
 
 
+def test_sinkhorn_empty_bins_column_source(nx):
+    a = np.array([0.4, 0.0, 0.6])
+    b = np.array([0.1, 0.2, 0.3, 0.4])
+    M = np.subtract.outer(np.arange(3.0), np.arange(4.0)) ** 2
+    targets = np.column_stack((b, b[::-1]))
+    a_nx, b_nx, M_nx, targets_nx = nx.from_numpy(a[:, None], b, M, targets)
+    rows = a > 0
+    expected = np.zeros_like(M)
+    expected[rows] = ot.sinkhorn(a[rows], b, M[rows], 2.0)
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", RuntimeWarning)
+        warnings.simplefilter("error", UserWarning)
+        plan, info = ot.sinkhorn(a_nx, b_nx, M_nx, 2.0, log=True)
+        cost, _ = ot.sinkhorn2(a_nx, b_nx, M_nx, 2.0, log=True)
+        costs, batch_info = ot.sinkhorn2(a_nx, targets_nx, M_nx, 2.0, log=True)
+
+    np.testing.assert_allclose(nx.to_numpy(plan), expected, atol=1e-11)
+    np.testing.assert_allclose(nx.to_numpy(cost), (expected * M).sum(), atol=1e-11)
+    np.testing.assert_array_equal(nx.to_numpy(info["u"])[~rows], 0)
+    np.testing.assert_allclose(
+        nx.to_numpy(costs), ot.sinkhorn2(a[rows], targets, M[rows], 2.0), atol=1e-11
+    )
+    np.testing.assert_array_equal(nx.to_numpy(batch_info["u"])[~rows], 0)
+
+
 @pytest.mark.parametrize("empty_a, empty_b", list(product([False, True], repeat=2)))
 def test_sinkhorn_epsilon_scaling_empty_bins(nx, empty_a, empty_b):
     a = np.array([0.4, 0.0, 0.6] if empty_a else [0.3, 0.2, 0.5])
@@ -233,6 +259,52 @@ def test_sinkhorn_epsilon_scaling_empty_bins(nx, empty_a, empty_b):
         )
         np.testing.assert_array_equal(potential[~active], -np.inf)
         np.testing.assert_array_equal(nx.to_numpy(warmstart), potential)
+
+
+@pytest.mark.filterwarnings("ignore:Numerical errors at iteration")
+@pytest.mark.filterwarnings("ignore:invalid value encountered in divide:RuntimeWarning")
+def test_sinkhorn_epsilon_scaling_all_zero(nx):
+    M = np.subtract.outer(np.arange(3.0), np.arange(4.0)) ** 2
+    args = (*nx.from_numpy(np.zeros(3), np.zeros(4), M), 2.0)
+    plan, info = ot.sinkhorn(*args, method="sinkhorn_epsilon_scaling", log=True)
+    plain = ot.bregman.sinkhorn_epsilon_scaling(*args)
+
+    np.testing.assert_array_equal(nx.to_numpy(plan), np.zeros_like(M))
+    np.testing.assert_array_equal(nx.to_numpy(plain), nx.to_numpy(plan))
+    assert info.keys() == {"err", "alpha", "beta", "warmstart", "niter"}
+    assert nx.to_numpy(info["err"][-1]) == 0
+    for key, size, potential in zip(("alpha", "beta"), M.shape, info["warmstart"]):
+        assert info[key].shape == (size,)
+        np.testing.assert_array_equal(nx.to_numpy(info[key]), nx.to_numpy(potential))
+
+
+@pytest.mark.filterwarnings("ignore:Sinkhorn did not converge")
+def test_sinkhorn_epsilon_scaling_uses_warmstart(nx):
+    a = b = np.array([0.5, 0.0, 0.5])
+    M = np.array([[0.0, 5.0, 10.0], [5.0, 0.0, 5.0], [10.0, 5.0, 0.0]])
+    active = a > 0
+    support = np.ix_(active, active)
+    alpha, beta = np.array([1.0, -np.inf, -1.0]), np.array([0.0, -np.inf, 0.0])
+    full = nx.from_numpy(a, b, M)
+    reduced = nx.from_numpy(a[active], b[active], M[support])
+    # Keep the same regularization and limit inner updates so the supplied
+    # potentials still affect the returned plan.
+    opts = dict(
+        method="sinkhorn_epsilon_scaling",
+        epsilon0=1.0,
+        numItermax=35,
+        numInnerItermax=1,
+        warn=False,
+    )
+
+    cold = ot.sinkhorn(*full, 1.0, **opts)
+    warm = ot.sinkhorn(*full, 1.0, warmstart=nx.from_numpy(alpha, beta), **opts)
+    ref = ot.sinkhorn(
+        *reduced, 1.0, warmstart=nx.from_numpy(alpha[active], beta[active]), **opts
+    )
+    warm = nx.to_numpy(warm)
+    np.testing.assert_allclose(warm[support], nx.to_numpy(ref), rtol=0, atol=1e-12)
+    assert np.max(np.abs(warm - nx.to_numpy(cold))) > 1e-5
 
 
 def test_sinkhorn_backends(nx):
