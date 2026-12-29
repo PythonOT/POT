@@ -1493,6 +1493,15 @@ def sinkhorn_epsilon_scaling(
     if len(b) == 0:
         b = nx.ones((M.shape[1],), type_as=M) / M.shape[1]
 
+    active_a, active_b = a != 0, b != 0
+    restrict_support = len(b.shape) == 1 and (nx.any(~active_a) or nx.any(~active_b))
+    if restrict_support:
+        # An empty bin's -inf potential would zero its kernel row or column
+        # on the next epsilon step, causing a 0/0 scaling update.
+        a, b, M = a[active_a], b[active_b], M[active_a][:, active_b]
+        if warmstart is not None:
+            warmstart = warmstart[0][active_a], warmstart[1][active_b]
+
     # init data
     dim_a = len(a)
     dim_b = len(b)
@@ -1562,6 +1571,14 @@ def sinkhorn_epsilon_scaling(
                 "increase the number of iterations `numItermax` "
                 "or the regularization parameter `reg`."
             )
+    if restrict_support:
+        # Map original bins to reduced indices. Empty bins are filled below.
+        rows = nx.where(active_a, nx.cumsum(nx.where(active_a, 1, 0)) - 1, 0)
+        cols = nx.where(active_b, nx.cumsum(nx.where(active_b, 1, 0)) - 1, 0)
+        G = nx.where(active_a[:, None] & active_b[None, :], G[rows][:, cols], 0.0)
+        if log:
+            alpha = nx.where(active_a, alpha[rows], -float("inf"))
+            beta = nx.where(active_b, beta[cols], -float("inf"))
     if log:
         log["alpha"] = alpha
         log["beta"] = beta

@@ -174,11 +174,65 @@ def test_sinkhorn_empty_bins(nx):
         warnings.simplefilter("error", RuntimeWarning)
         warnings.simplefilter("error", UserWarning)
         plan = nx.to_numpy(ot.sinkhorn(a_nx, b_nx, M_nx, 2.0))
-        costs = nx.to_numpy(ot.sinkhorn2(a_nx, targets_nx, M_nx, 2.0))
+        plain = ot.sinkhorn2(a_nx, targets_nx, M_nx, 2.0)
+        costs, info = ot.sinkhorn2(a_nx, targets_nx, M_nx, 2.0, log=True)
+        costs = nx.to_numpy(costs)
+        u, v = nx.to_numpy(info["u"], info["v"])
 
     np.testing.assert_allclose(plan.sum(axis=1), a, atol=1e-8)
     np.testing.assert_allclose(plan.sum(axis=0), b, atol=1e-8)
     np.testing.assert_allclose(costs, expected, atol=1e-8)
+    np.testing.assert_array_equal(nx.to_numpy(plain), costs)
+    np.testing.assert_array_equal(u[a == 0], 0)
+    np.testing.assert_array_equal(v[targets == 0], 0)
+    plans = u[:, None, :] * np.exp(-M / 2.0)[:, :, None] * v[None, :, :]
+    np.testing.assert_allclose((plans * M[:, :, None]).sum(axis=(0, 1)), costs)
+
+
+@pytest.mark.parametrize("empty_a, empty_b", list(product([False, True], repeat=2)))
+def test_sinkhorn_epsilon_scaling_empty_bins(nx, empty_a, empty_b):
+    a = np.array([0.4, 0.0, 0.6] if empty_a else [0.3, 0.2, 0.5])
+    b = np.array([0.0, 0.2, 0.3, 0.5] if empty_b else [0.1, 0.2, 0.3, 0.4])
+    M = np.subtract.outer(np.arange(3.0), np.arange(4.0)) ** 2
+    rows, cols = a > 0, b > 0
+    full = nx.from_numpy(a, b, M)
+    reduced = nx.from_numpy(a[rows], b[cols], M[np.ix_(rows, cols)])
+    opts = dict(method="sinkhorn_epsilon_scaling")
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", RuntimeWarning)
+        warnings.simplefilter("error", UserWarning)
+        plan, info = ot.sinkhorn(*full, 2.0, log=True, **opts)
+        ref, ref_info = ot.sinkhorn(*reduced, 2.0, log=True, **opts)
+        cold = ot.sinkhorn(*full, 2.0, **opts)
+        warm = ot.sinkhorn(*full, 2.0, warmstart=info["warmstart"], **opts)
+
+    expected = np.zeros_like(M)
+    expected[np.ix_(rows, cols)] = nx.to_numpy(ref)
+    plan = nx.to_numpy(plan)
+    np.testing.assert_array_equal(plan[~np.outer(rows, cols)], 0)
+    np.testing.assert_allclose(plan, expected, rtol=0, atol=1e-12)
+    np.testing.assert_array_equal(nx.to_numpy(cold), plan)
+    np.testing.assert_allclose(nx.to_numpy(warm), expected, atol=1e-9)
+    np.testing.assert_allclose(expected.sum(axis=1), a, atol=1e-9)
+    np.testing.assert_allclose(expected.sum(axis=0), b, atol=1e-9)
+
+    assert info["niter"] == ref_info["niter"]
+    np.testing.assert_allclose(
+        [nx.to_numpy(err) for err in info["err"]],
+        [nx.to_numpy(err) for err in ref_info["err"]],
+        rtol=0,
+        atol=1e-15,
+    )
+    for key, active, warmstart in zip(
+        ("alpha", "beta"), (rows, cols), info["warmstart"]
+    ):
+        potential = nx.to_numpy(info[key])
+        np.testing.assert_allclose(
+            potential[active], nx.to_numpy(ref_info[key]), atol=1e-12
+        )
+        np.testing.assert_array_equal(potential[~active], -np.inf)
+        np.testing.assert_array_equal(nx.to_numpy(warmstart), potential)
 
 
 def test_sinkhorn_backends(nx):
