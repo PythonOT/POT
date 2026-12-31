@@ -310,6 +310,18 @@ def test_bures_wasserstein_distance_hd(nx, sub_the_same):
         np.testing.assert_allclose(W, W_, rtol=1e-1, atol=1e-1)
 
 
+def test_bures_wasserstein_distance_hd_self_distance(nx):
+    # The covariance is diagonal with eigenvalues 2.2 and 0.2.
+    mean, basis, variances, residual = nx.from_numpy(
+        np.zeros(16), np.eye(16)[:, :1], np.array([2.0]), np.array(0.2)
+    )
+    distance = ot.gaussian.bures_wasserstein_distance_hd(
+        mean, mean, basis, basis, variances, variances, residual, residual
+    )
+
+    np.testing.assert_allclose(nx.to_numpy(distance), 0.0, atol=2e-7)
+
+
 @pytest.mark.parametrize("bias", [True, False])
 def test_empirical_bures_wasserstein_distance(nx, bias):
     ns = 400

@@ -688,7 +688,7 @@ def bures_wasserstein_distance_hd(
         + p * (sigma2_s + sigma2_t)
         - 2 * nx.trace(nx.sqrtm(A))
     )
-    W = nx.sqrt(W2)
+    W = nx.sqrt(nx.maximum(W2, nx.zeros((), type_as=Us)))
 
     if log:
         log = {}
