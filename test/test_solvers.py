@@ -560,6 +560,31 @@ def test_solve_gromov_not_implemented(nx):
         ot.solve_gromov(Ca, Cb, M, reg=1, unbalanced_type="partial", unbalanced=1.5)
 
 
+def test_solve_gromov_entropic_fgw_forwards_reg():
+    rng = np.random.RandomState(0)
+    Ca = rng.rand(4, 4)
+    Ca = 0.5 * (Ca + Ca.T)
+    Cb = rng.rand(5, 5)
+    Cb = 0.5 * (Cb + Cb.T)
+    M = rng.rand(4, 5)
+    a, b = ot.utils.unif(4), ot.utils.unif(5)
+
+    for reg in (0.01, 5.0):
+        res = ot.solve_gromov(Ca, Cb, M=M, a=a, b=b, reg=reg, alpha=0.5, tol=1e-9, max_iter=1000)
+        _, log_ref = ot.gromov.entropic_fused_gromov_wasserstein2(
+            M, Ca, Cb, a, b, epsilon=reg, alpha=0.5, tol_rel=1e-9, tol_abs=1e-9, max_iter=1000, log=True
+        )
+        np.testing.assert_allclose(res.plan, log_ref["T"])
+
+        res_sr = ot.solve_gromov(
+            Ca, Cb, M=M, a=a, reg=reg, alpha=0.5, unbalanced_type="semirelaxed", tol=1e-9, max_iter=1000
+        )
+        _, log_sr_ref = ot.gromov.entropic_semirelaxed_fused_gromov_wasserstein2(
+            M, Ca, Cb, a, epsilon=reg, alpha=0.5, tol=1e-9, max_iter=1000, log=True
+        )
+        np.testing.assert_allclose(res_sr.plan, log_sr_ref["T"])
+
+
 def test_solve_sample(nx):
     # test solve_sample when is_Lazy = False
     n = 20
